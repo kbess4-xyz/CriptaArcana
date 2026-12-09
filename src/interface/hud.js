@@ -40,7 +40,7 @@ function updHUD() {
   const al = players.filter(p => !p.dead), c = centroid(al.length ? al : players), r = roomAt(c.x, c.z);
   $('#wave').textContent = `${BIOMES[S.biome].name} · ${r ? r.n : 'Corredor'}`;
   const left = enemies.filter(e => !e.dead).length + S.queue.length;
-  $('#left').textContent = S.leftTxt ? S.leftTxt : S.state === 'explore' ? (S.portal ? 'Entrem no portal' : 'Explorando') : S.state === 'trans' || S.state === 'cleared' ? 'Concluída' : !S.cur ? '' : S.wave === 0 ? 'Prepare-se' : S.wave > (S.cur.waves || []).length ? `Chefão · ${left} inimigos` : `Onda ${S.wave} de ${S.cur.waves.length} · ${left} inimigos`;
+  $('#left').textContent = S.leftTxt ? S.leftTxt : S.state === 'explore' ? (S.portal ? 'Entrem no portal' : 'Explorando') : S.state === 'trans' || S.state === 'cleared' ? 'Concluída' : !S.cur ? '' : S.wave === 0 ? 'Prepare-se' : S.wave > (S.cur.waves || []).length ? `Chefão · ${left} inimigos` : `${left} inimigos`;
   $('#kills').textContent = `Abates: ${S.kills}`;
   if (S.boss) $('#bosshp').style.width = Math.max(0, S.boss.hp / S.boss.maxHp * 100) + '%';
   const hv = Math.max(0, ...players.map(p => p.hurtV));

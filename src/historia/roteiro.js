@@ -380,7 +380,7 @@ const COMPANHEIROS_REGRAS = {
     // Dorn e Yssa nunca traem: chegam tarde demais para dar pistas justas.
   },
   gatilhoTraicao: {
-    onde: 'primeira sala de combate do Capítulo 4 (Vila ou Geleira), no início da 2ª onda',
+    onde: 'primeira sala de combate do Capítulo 4 (Vila ou Geleira), no início do combate',
     condicao: 'o traidor está no grupo e o grupo tem pelo menos 2 chamas recuperadas',
     acao: 'tira a máscara, rouba a última chama recuperada e corre para a porta de saída da sala',
     fuga: { segundos: 25, vidaMult: 2.5, chefinho: true },
@@ -534,7 +534,7 @@ const ROTAS = {
       'Yssa, a exploradora, pode entrar no grupo.'
     ],
     desvantagens: [
-      'Monstros com 130% da força. Uma onda extra em cada sala de combate.',
+      'Monstros com 130% da força.',
       'Geleira: chão escorregadio e nevasca que tira visão. Desfiladeiro: raios que caem em pontos marcados no chão.',
       'Sem mercador e só uma fonte de cura nos dois mapas.',
       'Sem a revelação do rito: no final Selar, quem se sacrifica é sempre o herói.'

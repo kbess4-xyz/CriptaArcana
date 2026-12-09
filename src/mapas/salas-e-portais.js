@@ -36,8 +36,8 @@ function activateRoom(r, who) {
   }
   closeGates(r);
   for (const s of r.signs) s.visible = false;
-  banner(r.n, r.t === 'boss' ? 'As portas se fecham atrás de vocês' : 'As portas se fecham! Sobrevivam às ondas');
-  hint('lock', 'Dica: as portas só abrem quando a última onda cair.');
+  banner(r.n, r.t === 'boss' ? 'As portas se fecham atrás de vocês' : 'As portas se fecham! Derrotem os inimigos');
+  hint('lock', 'Dica: as portas só abrem quando os inimigos forem derrotados.');
 }
 function spawnPoint(r, rad, random=Math.random) {
   const al = players.filter(p => !p.dead), c = centroid(al.length ? al : players);
@@ -120,7 +120,17 @@ function updateEmberTrap(dt) {
   if (players.some(pl => !pl.dead && d2(pl.pos,trap)<1)) triggerEmberTrap();
 }
 function startWave(n) {
-  const r = S.cur, waves = r.waves || [];
+  const r = S.cur;
+  if (n === 1 && r.waves?.length > 1) {
+    const group = {};
+    for (const roster of r.waves) {
+      for (const [enemy, count] of Object.entries(roster)) {
+        group[enemy] = Math.max(group[enemy] || 0, count);
+      }
+    }
+    r.waves = [group];
+  }
+  const waves = r.waves || [];
   S.wave = n; S.queue = []; S.state = 'fight';
   if (n > waves.length) {
     const key = BIOMES[S.biome].boss, T = ETYPES[key], B = BOSSDEF[key];
@@ -139,7 +149,6 @@ function startWave(n) {
     if(index>=0){S.queue[index]='runeShade';hint('runeShade','Sentinela do Véu: procure os olhos. O corpo reaparece antes do golpe.');}
   }
   S.spawnT = 0.8;
-  banner(`Onda ${n} de ${waves.length}`, n === waves.length ? 'A última onda desta sala' : `${S.queue.length} criaturas se aproximam`);
   for (const k in w) if (WAVE_HINTS[k]) hint(...WAVE_HINTS[k]);
 }
 function roomCleared(r) {
@@ -353,8 +362,7 @@ function updRooms(dt) {
       const h = Math.round(Math.min(pl.maxHp * diffMul('heal'), pl.maxHp - pl.hp)); pl.hp += h; healed = Math.max(healed, h);
       if (h > 0) floatText(pl.pos.x, 2.5, pl.pos.z, '+' + h, '#5aff8a');
     }
-    if (S.wave < waves.length) { S.state = 'break'; S.breakT = 3.5; banner(`Onda ${S.wave} vencida`, 'Prepare-se'); }
-    else if (r.t === 'boss') { S.state = 'break'; S.breakT = 2.5; banner('O círculo treme', 'O chefão vem aí'); }
+    if (r.t === 'boss') { S.state = 'break'; S.breakT = 2.5; banner('O círculo treme', 'O chefão vem aí'); }
     else roomCleared(r);
   }
 }

@@ -991,7 +991,7 @@ const COMPANHEIROS_REGRAS = {
     // Dorn e Yssa nunca traem: chegam tarde demais para dar pistas justas.
   },
   gatilhoTraicao: {
-    onde: 'primeira sala de combate do Capítulo 4 (Vila ou Geleira), no início da 2ª onda',
+    onde: 'primeira sala de combate do Capítulo 4 (Vila ou Geleira), no início do combate',
     condicao: 'o traidor está no grupo e o grupo tem pelo menos 2 chamas recuperadas',
     acao: 'tira a máscara, rouba a última chama recuperada e corre para a porta de saída da sala',
     fuga: { segundos: 25, vidaMult: 2.5, chefinho: true },
@@ -1145,7 +1145,7 @@ const ROTAS = {
       'Yssa, a exploradora, pode entrar no grupo.'
     ],
     desvantagens: [
-      'Monstros com 130% da força. Uma onda extra em cada sala de combate.',
+      'Monstros com 130% da força.',
       'Geleira: chão escorregadio e nevasca que tira visão. Desfiladeiro: raios que caem em pontos marcados no chão.',
       'Sem mercador e só uma fonte de cura nos dois mapas.',
       'Sem a revelação do rito: no final Selar, quem se sacrifica é sempre o herói.'
@@ -5238,7 +5238,7 @@ const DIFFS = {
      (andar, esperar, preparar o golpe); boss = vida extra dos chefes; chase = velocidade mínima do chefe ao perseguir, em fração da do herói;
      lunge = segundos que um herói pode ficar longe do chefe antes de ele dar uma investida; xtra = chefe ganha um ataque extra em cada fase */
   facil: { n: 'Fácil', d: 'Monstros mais fracos e lentos. Um pouco de cura ao limpar cada sala.', hp: 0.85, dmg: 0.8, count: 0.9, heal: 0.15, trip: 0.6, orb: 0.08, fonte: 1, tempo: 0.92, boss: 0.9, chase: 0.5, lunge: 99, xtra: 0, elite: 0, gold: 1.15, cr: 0.6 },
-  normal: { n: 'Normal', d: 'Sem cura entre as ondas. Monstros duros, chefes que perseguem de verdade.', hp: 1.45, dmg: 1.9, count: 1.3, heal: 0, trip: 0.2, orb: 0.03, fonte: 0.6, tempo: 1.12, boss: 1.0, chase: 0.75, lunge: 3.2, xtra: 0, elite: 0.1, gold: 1, cr: 1.3 },
+  normal: { n: 'Normal', d: 'Monstros duros, chefes que perseguem de verdade.', hp: 1.45, dmg: 1.9, count: 1.3, heal: 0, trip: 0.2, orb: 0.03, fonte: 0.6, tempo: 1.12, boss: 1.0, chase: 0.75, lunge: 3.2, xtra: 0, elite: 0.1, gold: 1, cr: 1.3 },
   dificil: { n: 'Difícil', d: 'Tudo mais rápido e mais forte. Chefes caçam quem foge, golpes dão menos tempo de reação.', hp: 1.9, dmg: 2.6, count: 1.5, heal: 0, trip: 0.08, orb: 0.015, fonte: 0.4, tempo: 1.35, boss: 1.2, chase: 1.0, lunge: 1.5, xtra: 1, elite: 0.22, gold: 1, cr: 2 },
   pesadelo: { n: 'Pesadelo', d: 'Elites por toda parte e ritmo brutal. Para quem quer sofrer.', hp: 2.3, dmg: 3.2, count: 1.6, heal: 0, trip: 0.05, orb: 0.01, fonte: 0.3, tempo: 1.5, boss: 1.4, chase: 1.1, lunge: 1.0, xtra: 1, elite: 0.32, gold: 1, cr: 2.6 },
   infernal: { n: 'Infernal', d: 'Quase metade dos encontros pode trazer elites. Chefes perseguem sem descanso e as fontes recuperam pouca vida.', hp: 2.8, dmg: 3.9, count: 1.8, heal: 0, trip: 0.03, orb: 0.006, fonte: 0.2, tempo: 1.65, boss: 1.65, chase: 1.2, lunge: 0.85, xtra: 1, elite: 0.44, gold: 1, cr: 3.2 }
@@ -6279,10 +6279,9 @@ function storyBiomeStart(b, fresh) {
 function routeArrive(b) {
   const B = BIOMES[b];
   if (B.route === 'B') {
-    for (const r of MAP.rooms) if (r.t === 'combat' && r.waves && r.waves.length) r.waves = [...r.waves, r.waves[r.waves.length - 1]];
     const keep = S.bFont ? 0 : 1; S.bFont = true;
     MAP.fountains.forEach((f, i) => { if (i >= keep) { f.used = true; if (f.water) f.water.material.opacity = 0.12; } });
-    lore(B.key === 'glacier' ? 'Trilha das Tempestades: monstros mais fortes, uma onda a mais por sala e só uma fonte até o Cume.' : 'Sem fonte neste trecho. Cada sala de combate ainda paga em dobro.', 5);
+    lore(B.key === 'glacier' ? 'Trilha das Tempestades: monstros mais fortes e só uma fonte até o Cume.' : 'Sem fonte neste trecho. Cada sala de combate ainda paga em dobro.', 5);
   }
   if (B.route === 'A' && B.key === 'village') { for (const f of MAP.fountains) f.extra = (f.extra || 0) + 1; lore('Trilha das Cinzas: monstros mais fracos e as fontes da vila curam duas vezes.', 5); }
   if (B.key === 'summit' && S.route === 'B' && S.hpCarry) players.forEach((p, i) => { p.hp = Math.max(1, Math.round(p.maxHp * Math.max(0.4, S.hpCarry[i] ?? 1))); });
@@ -6439,7 +6438,7 @@ function turnHostile(a, id, x, z) {
 function checkBetrayal(a) {
   if (!STY || a.down || S.mode !== 'play' || S.betrayed) return;
   const B = BIOMES[S.biome];
-  if (B.ch !== 4 || !S.cur || S.cur.t !== 'combat' || S.state !== 'fight' || S.wave < 2) return;
+  if (B.ch !== 4 || !S.cur || S.cur.t !== 'combat' || S.state !== 'fight' || S.wave < 1) return;
   if (S.ch4Room !== S.cur.id + '@' + B.key) return;
   if (flameCount() - 1 < 2) return;
   S.betrayed = true; a.betrayed = true; S.traitorShown = true;
@@ -6463,7 +6462,7 @@ function updBetrayal(dt) {
   if (B.ch === 4 && S.cur && S.cur.t === 'combat' && !S.ch4Room) S.ch4Room = S.cur.id + '@' + B.key;
   const first = S.cur && S.ch4Room === S.cur.id + '@' + B.key;
   /* traidor recusado: volta mascarado, como elite, na 1ª sala de combate do cap. 4 */
-  if (first && S.traitorRefused && S.wave >= 2 && S.state === 'fight' && !S.refusedSpawned) {
+  if (first && S.traitorRefused && S.wave >= 1 && S.state === 'fight' && !S.refusedSpawned) {
     S.refusedSpawned = true; const p = spawnPoint(S.cur, 0.6); const e = spawnEnemy('npc_' + S.traitor, p.x, p.z); makeElite(e);
     banner(`${NPCS[S.traitor].n} volta mascarado`, 'Quem foi recusado escolheu o outro lado');
   }
@@ -6600,7 +6599,7 @@ function proStart() {
   master.position.set(ms.x, 0, ms.z); scene.add(master);
   const bar = document.createElement('div'); bar.className = 'ehp ally'; bar.innerHTML = `<i></i><b>${esc(STY.falantes.mestre.nome)}</b><em></em>`; fxL.appendChild(bar);
   PRO = { phase: 'tut', step: -1, wait: null, done: new Set(), grace: 0, master, mpos: master.position, mhp: R.mestreAliado.hp, mmax: R.mestreAliado.hp, mdead: false, matk: 1, mface: Math.PI, bar,
-    PD, wave: 0, queue: [], spawnT: 0, waveT: 0, dummies: [], arauto: null, doomT: 0, faintT: 0, path: [], walkT: 0, hallIn: false, saidWave: {} };
+    PD, queue: [], spawnT: 0, dummies: [], arauto: null, doomT: 0, faintT: 0, path: [], walkT: 0, hallIn: false, saidWave: {} };
   S.protect = true; S.dmgTaken = 1;
   for (const pl of players) { pl.proPw = { q: pwOf(pl, 'q'), e: pwOf(pl, 'e'), uq: pl.unlocked.q, ue: pl.unlocked.e }; equipPower(pl, 'q', equippedType(pl).abilities.q); equipPower(pl, 'e', equippedType(pl).abilities.e); }
   buildHUD();
@@ -6693,23 +6692,14 @@ function proEnterHall() {
   queueDialog(lines);
 }
 function proWave() {
-  const R = STY.prologo.regras, O = R.ondasInfinitas, n = ++PRO.wave;
-  let cnt = Math.min(O.max, O.inicio + O.porOnda * (n - 1));
-  cnt = Math.round(cnt * (1 + 0.5 * (NP() - 1)) * (PRO.doubled ? 2 : 1));
-  const ve = ['ve_mascara', 've_lamina', 've_vidente'].filter(k => ETYPES[k]), base = O.tipos.map(t => PRO_KEYS[t]).filter(k => ETYPES[k]);
-  const q = [];
-  for (let i = 0; i < cnt; i++) {
-    let k;
-    if (n >= 3 && i === 0) k = 'br';
-    else if (n >= 2 && i % 5 === 1) k = 'fa';
-    else { const pool = [...ve, ...ve, ...base.filter(x => x !== 'br' && x !== 'fa')]; k = pool[Math.floor(Math.random() * pool.length)]; }
-    q.push(k);
-  }
-  PRO.queue.push(...q); PRO.waveT = 0; S.leftTxt = `Onda ${n} · eles não param`;
-  banner(`Onda ${n}`, PRO.doubled ? 'Não acabam nunca' : n === 1 ? 'Os Sem-Rosto invadem o templo' : 'Eles não param de chegar');
-  const lines = STY.prologo.duranteOndas;
-  if (n >= 2 && lines[n - 2] && !PRO.doubled) sayLine(lines[n - 2], 4);
-  if (n === R.arautoNaOnda && !PRO.arauto) PRO.arautoT = 2.2;
+  const invasion = STY.prologo.regras.ondasInfinitas;
+  const count = Math.round(invasion.inicio * (1 + 0.5 * (NP() - 1)));
+  const pool = ['ve_mascara', 've_lamina', 've_vidente', ...invasion.tipos.map(type => PRO_KEYS[type])]
+    .filter(key => ETYPES[key]);
+  for (let i = 0; i < count; i++) PRO.queue.push(pool[Math.floor(Math.random() * pool.length)]);
+  S.leftTxt = 'Defendam o templo';
+  banner('Invasão ao templo', 'Os Sem-Rosto invadem o templo');
+  PRO.arautoT = 8;
 }
 function proSpawnPoint() {
   const sp = PRO.PD.spawns && PRO.PD.spawns.length ? PRO.PD.spawns.map(([x, z]) => ({ x, z })) : [spawnPoint(PRO.hall, 0.6)];
@@ -6727,9 +6717,8 @@ function proArauto() {
   if (lines[1]) lines[1].fn = () => { PRO.mdead = true; PRO.mhp = 0; flashAt(PRO.mpos.x, PRO.mpos.z, 0x7a3aff, 140); shake(0.6); emit(PRO.mpos.x, 1.4, PRO.mpos.z, 0x9a4aff, 50, { speed: 5, up: 3, life: 0.9, size: 0.7 }); };
   lines[lines.length - 1].fn = () => {
     const D = STY.prologo.regras.depoisDaMorteDoMestre;
-    PRO.phase = 'doom'; PRO.doubled = !!D.ondasDobradas; S.dmgTaken = D.danoRecebido; PRO.doomT = 0;
+    PRO.phase = 'doom'; S.dmgTaken = D.danoRecebido; PRO.doomT = 0;
     S.leftTxt = 'Resistam'; setObj('Não há como vencer. <b>Lute até o fim.</b>');
-    proWave();
   };
   queueDialog(lines);
 }
@@ -6815,7 +6804,6 @@ function updPrologue(dt) {
     const alive = enemies.filter(e => !e.dead).length;
     PRO.spawnT -= dt;
     if (PRO.queue.length && PRO.spawnT <= 0 && alive < 16 + 4 * (NP() - 1)) { const k = PRO.queue.shift(), p = proSpawnPoint(); spawnEnemy(k, p.x, p.z); PRO.spawnT = 0.5 / Math.sqrt(NP()); }
-    if (!PRO.queue.length) { PRO.waveT += dt; if (alive <= 2 || PRO.waveT >= STY.prologo.regras.ondasInfinitas.intervalo) proWave(); }
     if (PRO.arautoT > 0) { PRO.arautoT -= dt; if (PRO.arautoT <= 0) proArauto(); }
   }
   if (PRO.phase === 'doom') {
@@ -14780,8 +14768,8 @@ function activateRoom(r, who) {
   }
   closeGates(r);
   for (const s of r.signs) s.visible = false;
-  banner(r.n, r.t === 'boss' ? 'As portas se fecham atrás de vocês' : 'As portas se fecham! Sobrevivam às ondas');
-  hint('lock', 'Dica: as portas só abrem quando a última onda cair.');
+  banner(r.n, r.t === 'boss' ? 'As portas se fecham atrás de vocês' : 'As portas se fecham! Derrotem os inimigos');
+  hint('lock', 'Dica: as portas só abrem quando os inimigos forem derrotados.');
 }
 function spawnPoint(r, rad, random=Math.random) {
   const al = players.filter(p => !p.dead), c = centroid(al.length ? al : players);
@@ -14864,7 +14852,17 @@ function updateEmberTrap(dt) {
   if (players.some(pl => !pl.dead && d2(pl.pos,trap)<1)) triggerEmberTrap();
 }
 function startWave(n) {
-  const r = S.cur, waves = r.waves || [];
+  const r = S.cur;
+  if (n === 1 && r.waves?.length > 1) {
+    const group = {};
+    for (const roster of r.waves) {
+      for (const [enemy, count] of Object.entries(roster)) {
+        group[enemy] = Math.max(group[enemy] || 0, count);
+      }
+    }
+    r.waves = [group];
+  }
+  const waves = r.waves || [];
   S.wave = n; S.queue = []; S.state = 'fight';
   if (n > waves.length) {
     const key = BIOMES[S.biome].boss, T = ETYPES[key], B = BOSSDEF[key];
@@ -14883,7 +14881,6 @@ function startWave(n) {
     if(index>=0){S.queue[index]='runeShade';hint('runeShade','Sentinela do Véu: procure os olhos. O corpo reaparece antes do golpe.');}
   }
   S.spawnT = 0.8;
-  banner(`Onda ${n} de ${waves.length}`, n === waves.length ? 'A última onda desta sala' : `${S.queue.length} criaturas se aproximam`);
   for (const k in w) if (WAVE_HINTS[k]) hint(...WAVE_HINTS[k]);
 }
 function roomCleared(r) {
@@ -15097,8 +15094,7 @@ function updRooms(dt) {
       const h = Math.round(Math.min(pl.maxHp * diffMul('heal'), pl.maxHp - pl.hp)); pl.hp += h; healed = Math.max(healed, h);
       if (h > 0) floatText(pl.pos.x, 2.5, pl.pos.z, '+' + h, '#5aff8a');
     }
-    if (S.wave < waves.length) { S.state = 'break'; S.breakT = 3.5; banner(`Onda ${S.wave} vencida`, 'Prepare-se'); }
-    else if (r.t === 'boss') { S.state = 'break'; S.breakT = 2.5; banner('O círculo treme', 'O chefão vem aí'); }
+    if (r.t === 'boss') { S.state = 'break'; S.breakT = 2.5; banner('O círculo treme', 'O chefão vem aí'); }
     else roomCleared(r);
   }
 }
@@ -15220,7 +15216,7 @@ function updHUD() {
   const al = players.filter(p => !p.dead), c = centroid(al.length ? al : players), r = roomAt(c.x, c.z);
   $('#wave').textContent = `${BIOMES[S.biome].name} · ${r ? r.n : 'Corredor'}`;
   const left = enemies.filter(e => !e.dead).length + S.queue.length;
-  $('#left').textContent = S.leftTxt ? S.leftTxt : S.state === 'explore' ? (S.portal ? 'Entrem no portal' : 'Explorando') : S.state === 'trans' || S.state === 'cleared' ? 'Concluída' : !S.cur ? '' : S.wave === 0 ? 'Prepare-se' : S.wave > (S.cur.waves || []).length ? `Chefão · ${left} inimigos` : `Onda ${S.wave} de ${S.cur.waves.length} · ${left} inimigos`;
+  $('#left').textContent = S.leftTxt ? S.leftTxt : S.state === 'explore' ? (S.portal ? 'Entrem no portal' : 'Explorando') : S.state === 'trans' || S.state === 'cleared' ? 'Concluída' : !S.cur ? '' : S.wave === 0 ? 'Prepare-se' : S.wave > (S.cur.waves || []).length ? `Chefão · ${left} inimigos` : `${left} inimigos`;
   $('#kills').textContent = `Abates: ${S.kills}`;
   if (S.boss) $('#bosshp').style.width = Math.max(0, S.boss.hp / S.boss.maxHp * 100) + '%';
   const hv = Math.max(0, ...players.map(p => p.hurtV));
