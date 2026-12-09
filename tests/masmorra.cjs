@@ -2,6 +2,7 @@ const fs=require('fs'),http=require('http'),cp=require('child_process'),path=req
 const os=require('os');
 const profile=fs.mkdtempSync(path.join(os.tmpdir(),'cripta-browser-'));
 let html=fs.readFileSync(path.join(__dirname,'../index.html'),'utf8').replace(/<link [^>]*https:\/\/fonts[^>]+>/g,'').replace('https://cdn.jsdelivr.net/npm/three@0.169.0/build/three.module.js','/three.mjs');
+html=html.replace('<body>', '<body><img hidden src="/testing">');
 const end=html.lastIndexOf('requestAnimationFrame(frame);');
 html=html.slice(0,end)+`
 try{
@@ -11,6 +12,18 @@ document.querySelector('[data-page="exit"]').click();ok(menuPage==='exit','exit'
 document.querySelector('[data-page="setup"]').click();ok(!document.querySelector('#cards') && !$('#diffs').closest('section').hidden,'setup');
 $('#play').click();const pl=players[0];P=pl;S.mode='play';S.protect=false;S.endT=-1;pl.invuln=0;pl.shielding=true;pl.hp=pl.maxHp;
 
+for (const [type,[model,right,left]] of Object.entries(mobVisuals)) {
+ const enemy=spawnEnemy(type,pl.pos.x+4,pl.pos.z+2);
+ await enemy.visualReady;
+ const skin=enemy.mesh.getObjectByName(model);
+ ok(skin && enemy.updateImportedMob, 'imported '+model);
+ if(right) ok(skin.getObjectByName('handslotr')?.children.length>0,model+' weapon');
+ if(left) ok(skin.getObjectByName('handslotl')?.children.length>0,model+' shield');
+ enemy.pos.x+=.1;
+ enemy.updateImportedMob(.05);
+ ok(enemy.mats.length && enemy.mats.every(({m})=>m.isMaterial),'materials '+model);
+ scene.remove(enemy.mesh);enemy.bar.remove();enemies.splice(enemies.indexOf(enemy),1);
+}
 const starter=pl.weapon;
 const types=['sword','dagger','hammer','bow'];
 for(const type of types) {
@@ -94,9 +107,11 @@ for(const seed of [0,1,2345,987654321,4294967295,...Array.from({length:27},(_,i)
  pl.pos.set(boss.x+boss.w/2,0,boss.z+boss.h/2);updRooms(.016);ok(S.cur===boss && boss.gates.length,'boss encounter');
  startWave((boss.waves||[]).length+1);killEnemy(S.boss);updRooms(3);ok(boss.state==='cleared' && !boss.gates.length,'boss release');pl.pos.set(boss.exit.x,0,boss.exit.z);ok(!blocked(pl.pos.x,pl.pos.z,.55),'exit collision');updRooms(.016);ok(S.state==='trans','physical exit');updRooms(.7);ok(BIOMES[S.biome].key==='sewers','next chapter');}document.body.textContent='GAME_TEST_PASS';
 }catch(e){document.body.textContent='GAME_TEST_FAIL '+e.stack;}
+await fetch('/finished');
 `+html.slice(end+'requestAnimationFrame(frame);'.length);
-const srv=http.createServer((q,r)=>{if(q.url==='/three.mjs'){r.setHeader('content-type','text/javascript');if(process.env.THREE_MODULE) fs.createReadStream(process.env.THREE_MODULE).pipe(r); else {r.writeHead(302,{Location:'https://cdn.jsdelivr.net/npm/three@0.169.0/build/three.module.js'});r.end();}}else r.end(html)});
-srv.listen(0,'127.0.0.1',()=>cp.execFile(process.env.CHROME_BIN || 'C:/Program Files/Google/Chrome/Application/chrome.exe',['--headless','--no-first-run','--use-angle=swiftshader','--enable-unsafe-swiftshader','--user-data-dir='+profile,'--dump-dom','http://127.0.0.1:'+srv.address().port],{windowsHide:true,timeout:110000,maxBuffer:20000000},(e,out,err)=>{srv.close();const result=out.match(/<body>GAME_TEST[^<]*/)?.[0];console.log(result||String(e||err).slice(-1200));process.exitCode=result?.includes('PASS')?0:1;}));
+let loading;
+const srv=http.createServer((q,r)=>{if(q.url==='/testing'){loading=r;return;}if(q.url==='/finished'){loading?.end();r.end();return;}if(q.url==='/three.mjs'){r.setHeader('content-type','text/javascript');if(process.env.THREE_MODULE) fs.createReadStream(process.env.THREE_MODULE).pipe(r); else {r.writeHead(302,{Location:'https://cdn.jsdelivr.net/npm/three@0.169.0/build/three.module.js'});r.end();}}else r.end(html)});
+srv.listen(0,'127.0.0.1',()=>cp.execFile(process.env.CHROME_BIN || 'C:/Program Files/Google/Chrome/Application/chrome.exe',['--headless','--no-first-run','--use-angle=swiftshader','--enable-unsafe-swiftshader','--user-data-dir='+profile,'--dump-dom','http://127.0.0.1:'+srv.address().port],{windowsHide:true,timeout:110000,maxBuffer:64000000},(e,out,err)=>{srv.close();const result=out.match(/<body>GAME_TEST[^<]*/)?.[0];console.log(result||String(e||err).slice(-1200));process.exitCode=result?.includes('PASS')?0:1;}));
 
 
 

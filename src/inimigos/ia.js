@@ -12,6 +12,7 @@ function spawnEnemy(type, x, z) {
   mesh.scale.setScalar(0.01);
   emit(x, 0.3, z, BIOMES[S.biome].spawnC, 26, { speed: 2, up: 4, life: 0.8, size: 0.6, grav: 1, spread: 1.2 });
   if(MAP.B.key===DUNGEON.biome && S.cur?.state==='active') e.encounter=S.cur;
+  if (mobVisuals[type]) e.visualReady = installMobVisual(e,mobVisuals[type]).catch(error => console.error('Modelo 3D',type,error));
   enemies.push(e); return e;
 }
 function dealDamage(e, a, color = '#ffffff', cls = '') {
@@ -509,6 +510,7 @@ function updEnemies(dt) {
       if (!updateTechnique(e,actionDt,c) && e.st.stun <= 0) AI[e.T.ai](e,actionDt,c); // o ritmo da dificuldade vale para tudo: andar, esperar e golpear
     }
     collide(e.pos, e.r);
+    e.updateImportedMob?.(dt);
     e.mesh.rotation.y += (((e.face - e.mesh.rotation.y + Math.PI * 3) % TAU) - Math.PI) * Math.min(1, dt * 10);
     const ai = e.T.ai, ud = e.mesh.userData;
     e.pos.y = e.T.fly ? 0.5 + Math.sin(S.clock * 5 + e.wob) * 0.2 : ai === 'bomber' && !ud.spinG ? 0.15 + Math.abs(Math.sin(e.walk * 2.5)) * 0.25 : ud.spinG ? 0.25 + Math.sin(S.clock * 4 + e.wob) * 0.15 : ai === 'boss' ? (ud.legs ? 0 : 0.2 + Math.sin(S.clock * 2) * 0.12) : e.type === 'di' ? 0.4 + Math.sin(S.clock * 3 + e.walk) * 0.15 : ud.legs ? 0 : Math.abs(Math.sin(e.walk * 2.6)) * 0.07;

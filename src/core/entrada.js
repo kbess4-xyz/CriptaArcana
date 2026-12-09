@@ -1,4 +1,5 @@
 
+import {GLTFLoader as MobLoader, clone as cloneMob} from '__MOB_LOADER__';
 import * as THREE from 'three';
 {
 window.__ok = true;

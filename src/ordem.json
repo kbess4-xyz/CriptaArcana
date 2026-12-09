@@ -13,6 +13,7 @@
   "core/estado.js",
   "interface/mensagens.js",
   "combate/efeitos.js",
+  "inimigos/modelos-importados.js",
   "inimigos/ia.js",
   "combate/projeteis.js",
   "combate/ataques-e-defesa.js",
