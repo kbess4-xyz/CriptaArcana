@@ -58,7 +58,7 @@ function weaponOffer(pl, type, source) {
   return {type:'weapon', item, title:stats.n, icon:ARSENAL[type].icon, tag:WEAPON_RARITIES[item.rarity].name,
     desc:weaponStatLine(stats) + ' · ' + stats.d + (affixes.length ? ' · ' + affixes.join(', ') : '')};
 }
-function makeOptions(pl, kind, source = 'chest') {
+function makeOptions(pl, kind, source = 'chest', rarity) {
   const mods = n => {
     const pool=shuffle(modPool(pl));
     const picks=new Set();
@@ -72,6 +72,17 @@ function makeOptions(pl, kind, source = 'chest') {
     for(const k of pool.filter(available)){if(picks.size>=n)break;picks.add(k);}
     return [...picks].slice(0,n).map(k=>opt(pl,'mod',k));
   }, boons = n => shuffle(boonPool(pl)).slice(0, n).map(k => opt(pl, 'boon', k));
+  if (rarity) {
+    const {limit} = rarity;
+    if (kind === 'especial') return shuffle(freePowers(pl, true)).slice(0,limit).map(id => opt(pl,'pw',id));
+    if (kind === 'runa' || kind === 'reliquia') return mods(limit);
+    if (kind === 'arma') {
+      const upgrade = source === 'monster' ? [] : shuffle(weaponOpts(pl)).slice(0,1);
+      const count = source === 'monster' ? 1 : limit - upgrade.length;
+      return [...shuffle(Object.keys(ARSENAL)).slice(0,count).map(type => weaponOffer(pl,type,source)), ...upgrade];
+    }
+    if (kind === 'vida') return [opt(pl,'vida')];
+  }
   let o = [];
   if (kind === 'arma') {
     const count = source === 'monster' ? 1 : 2;
@@ -88,14 +99,14 @@ function makeOptions(pl, kind, source = 'chest') {
   if (source !== 'monster' && o.length < (kind === 'arma' || kind === 'runa' || kind === 'reliquia' ? 3 : 1)) o.push(...boons(3 - o.length).filter(b => !o.some(x => x.key === b.key)));
   return o.length ? o : [opt(pl, 'vida')];
 }
-function startChoice(kind, only, source = 'chest') {
+function startChoice(kind, only, source = 'chest', rarity) {
   const R = REWARDS[kind];
-  CHO = { kind, list: only ? only.map(o => ({ pl: o.pl, opts: o.opts, sel: 0, done: false })) : players.map(pl => ({ pl, opts: makeOptions(pl, kind, source), sel: 0, done: false })) };
+  CHO = { kind, list: only ? only.map(o => ({ pl: o.pl, opts: o.opts, sel: 0, done: false })) : players.map(pl => ({ pl, opts: makeOptions(pl, kind, source, rarity), sel: 0, done: false })) };
   /* a primeira opção é sempre não pegar nada; o cursor começa na primeira recompensa */
-  for (const c of CHO.list) { c.opts = [skipOpt(c.pl), ...c.opts.filter(o => o.type !== 'skip')]; c.sel = 1; }
+  for (const c of CHO.list) { c.opts = [skipOpt(c.pl), ...c.opts.filter(o => o.type !== 'skip')]; c.sel = c.opts.length > 1 ? 1 : 0; }
   S.mode = 'choice'; mouseL = mouseR = false; for (const k in keys) keys[k] = false;
-  $('#chT').textContent = R.n;
-  $('#chP').textContent = CHO.list.every(c => c.opts.length === 1) ? 'Cada herói recebe a sua recompensa.' : 'Cada herói escolhe a sua recompensa. A ficha ao lado mostra o que você já tem.';
+  $('#chT').textContent = rarity ? R.n + ' · ' + rarity.name : R.n;
+  $('#chP').textContent = CHO.list.every(c => c.opts.length === 1) ? 'Você já tem os poderes disponíveis neste baú.' : 'Cada herói escolhe a sua recompensa. A ficha ao lado mostra o que você já tem.';
   const tips = [];
   if (players.some(p => p.input === 'kb')) tips.push('J1: clique, números, ou W S e Enter · Esc deixa no baú');
   if (players.some(p => p.input === 'kb2')) tips.push('J2: setas e . · Backspace deixa no baú');
@@ -109,7 +120,7 @@ function renderChoice() {
     <div class="ccol">
       <div class="chead"><div class="portrait">${svgI('sword')}</div><div><b>${ADVENTURER.name}</b><br><span>${weaponOf(c.pl).n} · ${'◆'.repeat(c.pl.tier)}${'◇'.repeat(3 - c.pl.tier)}</span></div></div>
       ${c.stage ? `<div class="cstage">${c.stage}</div>` : ''}
-      <div class="copts">${c.opts.map((o, i) => `<button class="copt${i === c.sel ? ' sel' : ''}${o.sp ? ' spx' : ''}${o.out ? ' out' : ''}" data-p="${pi}" data-i="${i}">${svgI(o.icon)}<span class="txt"><span class="tg">${o.tag}</span><b>${o.title}</b><small>${o.desc}</small></span></button>`).join('')}</div>
+      <div class="copts">${c.opts.map((o, i) => `<button class="copt${i === c.sel ? ' sel' : ''}${o.sp ? ' spx' : ''}${o.out ? ' out' : ''}" data-p="${pi}" data-i="${i}"${o.type === 'skip' ? ' style="order:1"' : ''}>${svgI(o.icon)}<span class="txt"><span class="tg">${o.tag}</span><b>${o.title}</b><small>${o.desc}</small></span></button>`).join('')}</div>
       <div class="cdone">Escolhido! Esperando os outros...</div>
     </div>
     <div class="csheet">${sheetHTML(c.pl, true)}</div></div>`).join('');

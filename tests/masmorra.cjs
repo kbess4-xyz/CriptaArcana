@@ -24,6 +24,13 @@ for (const [type,[model,right,left]] of Object.entries(mobVisuals)) {
  ok(enemy.mats.length && enemy.mats.every(({m})=>m.isMaterial),'materials '+model);
  scene.remove(enemy.mesh);enemy.bar.remove();enemies.splice(enemies.indexOf(enemy),1);
 }
+for (const rarity of Object.values(CHEST_RARITIES)) {
+ for (const [kind,types] of [['runa',['mod']],['arma',['weapon','branch','tier']],['especial',['pw']]]) {
+   const choices=makeOptions(pl,kind,'chest',rarity);
+   ok(choices.length>0 && choices.length<=rarity.limit,'chest count '+kind+' '+rarity.name);
+   ok(choices.every(o=>types.includes(o.type) && (kind!=='especial' || o.sp)),'chest category '+kind);
+ }
+}
 const starter=pl.weapon;
 const types=['sword','dagger','hammer','bow'];
 for(const type of types) {

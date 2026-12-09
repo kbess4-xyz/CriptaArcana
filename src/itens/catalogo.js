@@ -145,9 +145,19 @@ const BOONS = {
   escudo: { n: 'Escudo Rúnico', d: 'O escudo gasta 35% menos energia.', icon: 'shield' },
   esquiva: { n: 'Reflexos', d: 'Recarga da esquiva 35% menor.', icon: 'dash' }
 };
+const CHEST_RARITIES = {
+  common: {name:'Comum', limit:2, weight:80, trim:0x9c8875},
+  rare: {name:'Raro', limit:3, weight:19, trim:0x78c3ff},
+  legendary: {name:'Lendário', limit:4, weight:1, trim:0xffd16c}
+};
+function rollChestRarity() {
+  let roll = Math.random() * 100;
+  return Object.values(CHEST_RARITIES).find(rarity => (roll -= rarity.weight) < 0);
+}
 const REWARDS = {
-  arma: { n: 'Arsenal', label: 'ARMA', icon: 'sword', col: 0xffd27a, css: '#ffd27a', hint: 'Abra o baú: sua arma evolui.' },
-  runa: { n: 'Runa', label: 'RUNA', icon: 'rune', col: 0xc37bff, css: '#d29bff', hint: 'Abra o baú e escolha uma runa para a sua arma.' },
+  especial: {n:'Baú de Poder Especial', label:'ESPECIAL', icon:'star', col:0x659fff, css:'#8fb0ff'},
+  arma: { n: 'Baú de Arma', label: 'ARMA', icon: 'sword', col: 0xffd27a, css: '#ffd27a', hint: 'Abra o baú: sua arma evolui.' },
+  runa: { n: 'Baú de Runa', label: 'RUNA', icon: 'rune', col: 0xc37bff, css: '#d29bff', hint: 'Abra o baú e escolha uma runa para a sua arma.' },
   vida: { n: 'Coração Ancestral', label: 'VIDA', icon: 'heart', col: 0xff5a7a, css: '#ff7a90', hint: 'Abra o baú: mais vida máxima e cura total.' },
   poder: { n: 'Grimório', label: 'PODER', icon: 'book', col: 0x5a8aff, css: '#8fb0ff', hint: 'Abra o baú: escolha um poder novo para Q, E ou R.' },
   trancada: { n: 'Porta trancada', label: 'TRANCADA', icon: 'lock', col: 0xff9a4a, css: '#ffb060', hint: '' },

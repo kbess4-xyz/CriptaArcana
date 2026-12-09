@@ -1,6 +1,7 @@
 /* ---------- baús, fontes e escolhas ---------- */
-function buildChest(kind) {
-  const g = new THREE.Group(), wood = std(0x6a4426), gold = std(0xd8a84a, { metalness: 0.7, roughness: 0.3 }), col = REWARDS.mist.col;
+function buildChest(kind, rarity = CHEST_RARITIES.common) {
+  const g = new THREE.Group(), wood = std({runa:0x422565, especial:0x1d3c68, arma:0x4a3940}[kind] || 0x6a4426),
+    gold = std(rarity.trim, {metalness:0.7, roughness:0.3}), col = REWARDS[kind].col;
   part(g, G('chB', () => new THREE.BoxGeometry(1.3, 0.7, 0.85)), wood, 0, 0.35, 0);
   part(g, G('chBand', () => new THREE.BoxGeometry(1.34, 0.1, 0.89)), gold, 0, 0.18, 0);
   for (const s of [-1, 1]) part(g, G('chBandV', () => new THREE.BoxGeometry(0.1, 0.72, 0.89)), gold, s * 0.45, 0.36, 0);
@@ -8,17 +9,22 @@ function buildChest(kind) {
   const lm = part(lid, G('chLid', () => { const ge = new THREE.CylinderGeometry(0.425, 0.425, 1.3, 14, 1, false, 0, Math.PI); ge.rotateZ(Math.PI / 2); return ge; }), wood, 0, 0, 0.425);
   lm.rotation.x = -Math.PI / 2;
   for (const s of [-1, 1]) { const b = part(lid, G('chLidB', () => { const ge = new THREE.CylinderGeometry(0.44, 0.44, 0.1, 14, 1, false, 0, Math.PI); ge.rotateZ(Math.PI / 2); return ge; }), gold, s * 0.45, 0, 0.425); b.rotation.x = -Math.PI / 2; }
-  part(g, G('chGem', () => new THREE.OctahedronGeometry(0.11)), BM(col), 0, 0.52, 0.45);
+  const clasp = kind === 'arma' ? 'chSword' : kind === 'especial' ? 'chSpecial' : 'chGem';
+  const shape = () => kind === 'arma' ? new THREE.BoxGeometry(0.10,0.32,0.08)
+    : kind === 'especial' ? new THREE.TorusGeometry(0.13,0.036,8,20) : new THREE.OctahedronGeometry(0.14);
+  part(g,G(clasp,shape),BM(col),0,0.52,0.45);
   g.userData.lid = lid;
   return g;
 }
 function spawnChest(x, z, kind, source = 'chest') {
   let p = { x, z };
   for (let k = 0; k < 20 && (blocked(p.x, p.z, 1.1) || inLava(p.x, p.z)); k++) p = { x: x + rand(-5, 5), z: z + rand(-4, 4) };
-  const g = buildChest(kind); g.position.set(p.x, 0, p.z); scene.add(g);
-  const sp = new THREE.Sprite(signTex('mist').m); sp.scale.set(1.3, 1.3 * 300 / 256, 1); sp.position.set(p.x, 2.4, p.z); scene.add(sp);
-  chests.push({ g, sp, x: p.x, z: p.z, kind, source, open: false, t: 0, given: false });
-  const c = REWARDS.mist.col; ringFx(p.x, p.z, c, 2.6, 0.6); emit(p.x, 0.5, p.z, c, 40, { speed: 4, up: 5, life: 0.8, size: 0.6 });
+  if (kind === 'poder') kind = 'especial';
+  const rarity = rollChestRarity();
+  const g = buildChest(kind, rarity); g.position.set(p.x, 0, p.z); scene.add(g);
+  const sp = new THREE.Sprite(signTex(kind).m); sp.scale.set(1.3, 1.3 * 300 / 256, 1); sp.position.set(p.x, 2.4, p.z); scene.add(sp);
+  chests.push({ g, sp, x: p.x, z: p.z, kind, source, rarity, open: false, t: 0, given: false });
+  const c = REWARDS[kind].col; ringFx(p.x, p.z, c, 2.6, 0.6); emit(p.x, 0.5, p.z, c, 40, { speed: 4, up: 5, life: 0.8, size: 0.6 });
 }
 const keyObjs = [];
 function spawnKey(r) {
@@ -61,7 +67,7 @@ function updKeys(dt) {
 }
 function updChests(dt) {
   for (const c of chests) {
-    const col = c.open ? REWARDS[c.kind].col : REWARDS.mist.col;
+    const col = REWARDS[c.kind].col;
     if (!c.open) {
       c.sp.position.y = 2.4 + Math.sin(S.clock * 2.5) * 0.12;
       if (Math.random() < dt * 6) emit(c.x + rand(-0.6, 0.6), 0.4, c.z + rand(-0.4, 0.4), col, 1, { speed: 0.2, up: 1.2, life: 0.8, size: 0.4, grav: 0 });
@@ -69,7 +75,7 @@ function updChests(dt) {
       else continue;
     }
     c.t += dt; c.g.userData.lid.rotation.x = -Math.min(1, c.t / 0.4) * 1.9;
-    if (c.t > 0.55 && !c.given && S.mode === 'play') { c.given = true; startChoice(c.kind, undefined, c.source); }
+    if (c.t > 0.55 && !c.given && S.mode === 'play') { c.given = true; startChoice(c.kind, undefined, c.source, c.rarity); }
   }
 }
 function updFountains() {
