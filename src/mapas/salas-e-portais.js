@@ -158,7 +158,7 @@ function roomCleared(r) {
   if (r.reward) spawnChest(r.x + r.w / 2, r.z + r.h / 2, r.reward);
   else { const g = Math.round((8 + 2 * lvlOf()) * diffMul('gold') * (1 + 0.5 * (NP() - 1))); S.gold += g; floatText(r.x + r.w / 2, 2.6, r.z + r.h / 2, `+${g} ouro`, '#ffd04a', 'big'); }
   onRoomCleared(r);
-  banner('Sala limpa!', r.reward ? 'Um baú apareceu. Abram para ver o que tem dentro.' : 'Nenhum baú aqui. Só umas moedas no chão.');
+  banner('Sala limpa!', r.keyRoom ? 'A chave do chefão caiu nesta sala.' : r.reward ? 'Um baú apareceu. Abram para ver o que tem dentro.' : 'Nenhum baú aqui. Só umas moedas no chão.');
 }
 function bossRoomCleared() {
   const r = S.cur; r.state = 'cleared'; S.rooms++; openGates(r); S.state = 'explore'; S.cur = null; S.boss = null;
@@ -352,6 +352,7 @@ function updRooms(dt) {
   if (S.queue.length && S.spawnT <= 0 && alive < 11 + 3 * (NP() - 1)) {
     const k = S.queue.shift(), p = spawnPoint(r, ETYPES[k].r);
     const enemy=spawnEnemy(k,p.x,p.z); waveSpawned(enemy); S.spawnT = 0.65 / Math.sqrt(NP());
+    return;
   }
   if (!S.queue.length && alive === 0 && S.wave <= waves.length) {
     /* sem cura automática entre ondas: só no fim da sala (e só no Fácil); quem caiu levanta com pouca vida no fim da sala */

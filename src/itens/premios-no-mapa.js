@@ -22,8 +22,19 @@ function spawnChest(x, z, kind, source = 'chest') {
 }
 const keyObjs = [];
 function spawnKey(r) {
-  let p = { x: r.x + r.w / 2 + 2.6, z: r.z + r.h / 2 + 1.2 };
-  for (let k = 0; k < 30 && (blocked(p.x, p.z, 0.9) || inLava(p.x, p.z)); k++) p = { x: r.x + r.w / 2 + rand(-6, 6), z: r.z + r.h / 2 + rand(-5, 5) };
+  if (S.hasKey || keyObjs.length) return;
+  const center = { x: r.x + r.w / 2, z: r.z + r.h / 2 };
+  const safe = p => !blocked(p.x, p.z, 0.55) && !inLava(p.x, p.z);
+  const spots = [];
+  for (let z = r.z + 1.5; z < r.z + r.h - 1; z++) {
+    for (let x = r.x + 1.5; x < r.x + r.w - 1; x++) {
+      const spot = { x, z };
+      if (safe(spot)) spots.push(spot);
+    }
+  }
+  spots.sort((a, b) => d2(a, center) - d2(b, center));
+  const p = spots.find(spot => players.every(pl => pl.dead || d2(pl.pos, spot) >= 2.2 ** 2)) || spots[0] || players.find(pl => !pl.dead && safe(pl.pos))?.pos;
+  if (!p) { unlockBoss(); return; }
   const g = new THREE.Group(), gold = BM(0xffd04a);
   part(g, G('kyR', () => new THREE.TorusGeometry(0.28, 0.07, 8, 16)), gold, 0, 0.9, 0);
   part(g, G('kyS', () => new THREE.BoxGeometry(0.1, 0.8, 0.1)), gold, 0, 0.35, 0);

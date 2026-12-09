@@ -301,15 +301,14 @@ function rollRewards(B, rooms) {
   if (B.key === 'prison' && cr[i]) cr[i++].reward = 'runa'; // o primeiro mapa sempre dá poder e runa: o primeiro chefe precisa ser vencível
   if (cr[i] && Math.random() < extra) cr[i++].reward = pick([['runa', 3], ['vida', 3], ['poder', 2]]);
 }
-/* a porta do chefão começa trancada; a chave fica numa sala de combate sorteada a cada partida */
+/* a porta do chefão começa trancada; a Prisão usa o primeiro combate; os demais mapas sorteiam a sala */
 function lockBoss(rooms) {
   S.hasKey = false; S.keyMsgT = -99;
   const cs = shuffle(rooms.filter(r => r.t === 'combat')), bosses = rooms.filter(r => r.t === 'boss');
   for (const r of rooms) r.keyRoom = false;
   if (!cs.length || !bosses.length) { S.hasKey = true; return; }
-  const index = MAP.B.key===DUNGEON.biome ? Math.floor(mkRng(S.runSeed)()*cs.length) : 0;
-  if(MAP.B.key===DUNGEON.biome) cs.sort((a,b)=>a.id.localeCompare(b.id));
-  cs[index].keyRoom = true;
+  const keyRoom = MAP.B.key === DUNGEON.biome ? cs.find(r => r.id === 'p1') || cs[0] : cs[0];
+  keyRoom.keyRoom = true;
   for (const r of bosses) { r.locked = true; closeGates(r); for (const d of r.doorGroups) r.signs.push(makeSign('trancada', d.cx + d.ox * 1.8, 3.4, d.cz + d.oz * 1.8)); }
 }
 function buildBiome(b) {

@@ -78,7 +78,13 @@ for(const seed of [0,1,2345,987654321,4294967295,...Array.from({length:27},(_,i)
  for(let wave=1;wave<=arena.waves.length;wave++){startWave(wave);while(S.queue.length){updRooms(1);for(const e of enemies)if(e.encounter===arena)e.dead=true;}updRooms(.1);}
  ok(arena.state==='cleared' && !arena.gates.length && enemies.some(e=>e.freeRoom===free && !e.dead),'arena released with patrol alive');
  const keyRoom=MAP.rooms.find(r=>r.keyRoom);
- if(!keyObjs.length) roomCleared(keyRoom);const key=keyObjs[0];ok(!blocked(key.x,key.z,.55),'key blocked');
+ ok(keyRoom.id==='p1' && !keyObjs.length,'key assigned to first combat');
+ pl.pos.set(keyRoom.x+keyRoom.w/2,0,keyRoom.z+keyRoom.h/2);updRooms(.016);
+ ok(S.cur===keyRoom,'first combat triggered');startWave(1);
+ while(S.queue.length){updRooms(1);for(const e of enemies)if(e.encounter===keyRoom)e.dead=true;}
+ updRooms(.1);
+ const key=keyObjs[0];
+ ok(keyRoom.state==='cleared' && keyObjs.length===1 && !blocked(key.x,key.z,.55),'first combat drops accessible key');
  pl.pos.set(key.x,0,key.z);updKeys(.1);ok(S.hasKey && !boss.locked,'key pickup');
  const hidden=MAP.rooms.filter(r=>r.category==='secret');
  ok(hidden.length===1 && MAP.rooms.length===10,'generation bounds');
