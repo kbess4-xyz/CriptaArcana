@@ -146,9 +146,9 @@ const BOONS = {
   esquiva: { n: 'Reflexos', d: 'Recarga da esquiva 35% menor.', icon: 'dash' }
 };
 const CHEST_RARITIES = {
-  common: {name:'Comum', limit:2, weight:80, trim:0x9c8875},
-  rare: {name:'Raro', limit:3, weight:19, trim:0x78c3ff},
-  legendary: {name:'Lendário', limit:4, weight:1, trim:0xffd16c}
+  common: {name:'Comum', limit:2, weight:80, weaponWeights:{common:52, uncommon:28, rare:13, epic:6, legendary:1}, trim:0x9c8875},
+  rare: {name:'Raro', limit:3, weight:19, weaponWeights:{common:14, uncommon:28, rare:34, epic:18, legendary:6}, trim:0x78c3ff},
+  legendary: {name:'Lendário', limit:4, weight:1, weaponWeights:{common:0, uncommon:5, rare:30, epic:40, legendary:25}, trim:0xffd16c}
 };
 function rollChestRarity() {
   let roll = Math.random() * 100;

@@ -51,12 +51,14 @@ const WEAPON_AFFIXES = {
   crit: {name:'Precisão', value:0.045},
   critMult: {name:'Impacto crítico', value:0.18}
 };
-function createWeapon(type = 'sword', source = null, rng = Math.random) {
+function createWeapon(type = 'sword', source = null, rng = Math.random, rarityWeights) {
   if (!Object.hasOwn(ARSENAL, type)) throw Error('Tipo de arma desconhecido: ' + type);
   if (!source) return {type, rarity:'common', modifiers:{}, dropSource:null};
   const rarities = Object.entries(WEAPON_RARITIES);
-  let step = rng() * rarities.reduce((sum, [, entry]) => sum + entry.weight, 0);
-  const [rarity, config] = rarities.find(([, entry]) => (step -= entry.weight) < 0) || rarities.at(-1);
+  const weighted = rarities.map(([key, entry]) => [key, rarityWeights?.[key] ?? entry.weight]);
+  let step = rng() * weighted.reduce((sum, [, weight]) => sum + weight, 0);
+  const [rarity] = weighted.find(([, weight]) => (step -= weight) < 0) || weighted.at(-1);
+  const config = WEAPON_RARITIES[rarity];
   const pool = Object.keys(WEAPON_AFFIXES);
   const modifiers = {damage:(rng() - 0.5) * 0.14 + config.bonus, speed:(rng() - 0.5) * 0.10};
   const affixes = [];

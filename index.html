@@ -498,9 +498,9 @@ const BOONS = {
   esquiva: { n: 'Reflexos', d: 'Recarga da esquiva 35% menor.', icon: 'dash' }
 };
 const CHEST_RARITIES = {
-  common: {name:'Comum', limit:2, weight:80, trim:0x9c8875},
-  rare: {name:'Raro', limit:3, weight:19, trim:0x78c3ff},
-  legendary: {name:'Lendário', limit:4, weight:1, trim:0xffd16c}
+  common: {name:'Comum', limit:2, weight:80, weaponWeights:{common:52, uncommon:28, rare:13, epic:6, legendary:1}, trim:0x9c8875},
+  rare: {name:'Raro', limit:3, weight:19, weaponWeights:{common:14, uncommon:28, rare:34, epic:18, legendary:6}, trim:0x78c3ff},
+  legendary: {name:'Lendário', limit:4, weight:1, weaponWeights:{common:0, uncommon:5, rare:30, epic:40, legendary:25}, trim:0xffd16c}
 };
 function rollChestRarity() {
   let roll = Math.random() * 100;
@@ -4308,12 +4308,14 @@ const WEAPON_AFFIXES = {
   crit: {name:'Precisão', value:0.045},
   critMult: {name:'Impacto crítico', value:0.18}
 };
-function createWeapon(type = 'sword', source = null, rng = Math.random) {
+function createWeapon(type = 'sword', source = null, rng = Math.random, rarityWeights) {
   if (!Object.hasOwn(ARSENAL, type)) throw Error('Tipo de arma desconhecido: ' + type);
   if (!source) return {type, rarity:'common', modifiers:{}, dropSource:null};
   const rarities = Object.entries(WEAPON_RARITIES);
-  let step = rng() * rarities.reduce((sum, [, entry]) => sum + entry.weight, 0);
-  const [rarity, config] = rarities.find(([, entry]) => (step -= entry.weight) < 0) || rarities.at(-1);
+  const weighted = rarities.map(([key, entry]) => [key, rarityWeights?.[key] ?? entry.weight]);
+  let step = rng() * weighted.reduce((sum, [, weight]) => sum + weight, 0);
+  const [rarity] = weighted.find(([, weight]) => (step -= weight) < 0) || weighted.at(-1);
+  const config = WEAPON_RARITIES[rarity];
   const pool = Object.keys(WEAPON_AFFIXES);
   const modifiers = {damage:(rng() - 0.5) * 0.14 + config.bonus, speed:(rng() - 0.5) * 0.10};
   const affixes = [];
@@ -4901,8 +4903,8 @@ function opt(pl, type, key) {
 function skipOpt(pl) { const k = pl.input === 'kb' ? 'Esc' : pl.input === 'kb2' ? 'Backspace' : 'B'; return { type: 'skip', title: S.shopReturn ? 'Não pegar nada' : 'Deixar no baú', desc: `Não pegar nada agora. Tecla ${k}.`, icon: 'arrow', tag: 'Recusar', out: true }; }
 function refuse(c) { const i = c.opts.findIndex(o => o.type === 'skip' || o.type === 'keep'); if (i >= 0) choose(c, i); }
 function weaponOpts(pl) { if (pl.tier === 1) return BRANCH_KEYS.map(k => opt(pl, 'branch', k)); if (pl.tier < 3) return [opt(pl, 'tier')]; return []; }
-function weaponOffer(pl, type, source) {
-  const item = createWeapon(type, source);
+function weaponOffer(pl, type, source, chestRarity) {
+  const item = createWeapon(type, source, Math.random, chestRarity?.weaponWeights);
   const stats = weaponStats(pl, item);
   const affixes = item.affixes.map(key => WEAPON_AFFIXES[key].name);
   return {type:'weapon', item, title:stats.n, icon:ARSENAL[type].icon, tag:WEAPON_RARITIES[item.rarity].name,
@@ -4929,7 +4931,7 @@ function makeOptions(pl, kind, source = 'chest', rarity) {
     if (kind === 'arma') {
       const upgrade = source === 'monster' ? [] : shuffle(weaponOpts(pl)).slice(0,1);
       const count = source === 'monster' ? 1 : limit - upgrade.length;
-      return [...shuffle(Object.keys(ARSENAL)).slice(0,count).map(type => weaponOffer(pl,type,source)), ...upgrade];
+      return [...shuffle(Object.keys(ARSENAL)).slice(0,count).map(type => weaponOffer(pl,type,source,rarity)), ...upgrade];
     }
     if (kind === 'vida') return [opt(pl,'vida')];
   }

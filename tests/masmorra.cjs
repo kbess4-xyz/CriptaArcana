@@ -24,7 +24,10 @@ for (const [type,[model,right,left]] of Object.entries(mobVisuals)) {
  ok(enemy.mats.length && enemy.mats.every(({m})=>m.isMaterial),'materials '+model);
  scene.remove(enemy.mesh);enemy.bar.remove();enemies.splice(enemies.indexOf(enemy),1);
 }
-for (const rarity of Object.values(CHEST_RARITIES)) {
+for (const [key, rarity] of Object.entries(CHEST_RARITIES)) {
+ const legendary = {common:1, rare:6, legendary:25}[key];
+ const rolls = Array.from({length:100}, (_, i) => createWeapon('sword','chest',()=>(i+0.5)/100,rarity.weaponWeights));
+ ok(rolls.filter(item=>item.rarity==='legendary').length===legendary,'legendary odds '+key);
  for (const [kind,types] of [['runa',['mod']],['arma',['weapon','branch','tier']],['especial',['pw']]]) {
    const choices=makeOptions(pl,kind,'chest',rarity);
    ok(choices.length>0 && choices.length<=rarity.limit,'chest count '+kind+' '+rarity.name);

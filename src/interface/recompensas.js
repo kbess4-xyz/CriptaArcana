@@ -51,8 +51,8 @@ function opt(pl, type, key) {
 function skipOpt(pl) { const k = pl.input === 'kb' ? 'Esc' : pl.input === 'kb2' ? 'Backspace' : 'B'; return { type: 'skip', title: S.shopReturn ? 'Não pegar nada' : 'Deixar no baú', desc: `Não pegar nada agora. Tecla ${k}.`, icon: 'arrow', tag: 'Recusar', out: true }; }
 function refuse(c) { const i = c.opts.findIndex(o => o.type === 'skip' || o.type === 'keep'); if (i >= 0) choose(c, i); }
 function weaponOpts(pl) { if (pl.tier === 1) return BRANCH_KEYS.map(k => opt(pl, 'branch', k)); if (pl.tier < 3) return [opt(pl, 'tier')]; return []; }
-function weaponOffer(pl, type, source) {
-  const item = createWeapon(type, source);
+function weaponOffer(pl, type, source, chestRarity) {
+  const item = createWeapon(type, source, Math.random, chestRarity?.weaponWeights);
   const stats = weaponStats(pl, item);
   const affixes = item.affixes.map(key => WEAPON_AFFIXES[key].name);
   return {type:'weapon', item, title:stats.n, icon:ARSENAL[type].icon, tag:WEAPON_RARITIES[item.rarity].name,
@@ -79,7 +79,7 @@ function makeOptions(pl, kind, source = 'chest', rarity) {
     if (kind === 'arma') {
       const upgrade = source === 'monster' ? [] : shuffle(weaponOpts(pl)).slice(0,1);
       const count = source === 'monster' ? 1 : limit - upgrade.length;
-      return [...shuffle(Object.keys(ARSENAL)).slice(0,count).map(type => weaponOffer(pl,type,source)), ...upgrade];
+      return [...shuffle(Object.keys(ARSENAL)).slice(0,count).map(type => weaponOffer(pl,type,source,rarity)), ...upgrade];
     }
     if (kind === 'vida') return [opt(pl,'vida')];
   }
