@@ -95,13 +95,9 @@ for(const seed of [0,1,2345,987654321,4294967295,...Array.from({length:27},(_,i)
  push(Math.floor(start.x+start.w/2),Math.floor(start.z+start.h*.62));for(let i=0;i<q.length;i++){const [x,z]=q[i];push(x+1,z);push(x-1,z);push(x,z+1);push(x,z-1);}
  return (r)=>q.some(([x,z])=>x>r.x+1&&x<r.x+r.w-2&&z>r.z+1&&z<r.z+r.h-2);
  }
- const before=flood();ok(before(MAP.rooms.find(r=>r.keyRoom))&&!before(boss),'key route '+seed);
- const free=MAP.rooms.find(r=>r.patrol);pl.pos.set(free.x+free.w/2,0,free.z+free.h/2);updRooms(.016);ok(free.state==='active' && !free.gates.length,'free encounter');
- const arena=MAP.rooms.find(r=>r.category==='arena');pl.pos.set(arena.x+arena.w/2,0,arena.z+arena.h/2);updRooms(.016);ok(arena.gates.length>0,'closed arena');
- for(let wave=1;wave<=arena.waves.length;wave++){startWave(wave);while(S.queue.length){updRooms(1);for(const e of enemies)if(e.encounter===arena)e.dead=true;}updRooms(.1);}
- ok(arena.state==='cleared' && !arena.gates.length && enemies.some(e=>e.freeRoom===free && !e.dead),'arena released with patrol alive');
- const keyRoom=MAP.rooms.find(r=>r.keyRoom);
- ok(keyRoom.id==='p1' && !keyObjs.length,'key assigned to first combat');
+ const before=flood();ok(before(MAP.rooms.find(r=>r.id==='p1'))&&!before(boss),'key route '+seed);
+ const keyRoom=MAP.rooms.find(r=>r.id==='p1');
+ ok(!keyObjs.length,'key waits for first combat');
  pl.pos.set(keyRoom.x+keyRoom.w/2,0,keyRoom.z+keyRoom.h/2);updRooms(.016);
  ok(S.cur===keyRoom,'first combat triggered');startWave(1);
  while(S.queue.length){updRooms(1);for(const e of enemies)if(e.encounter===keyRoom)e.dead=true;}
@@ -109,13 +105,51 @@ for(const seed of [0,1,2345,987654321,4294967295,...Array.from({length:27},(_,i)
  const key=keyObjs[0];
  ok(keyRoom.state==='cleared' && keyObjs.length===1 && !blocked(key.x,key.z,.55),'first combat drops accessible key');
  pl.pos.set(key.x,0,key.z);updKeys(.1);ok(S.hasKey && !boss.locked,'key pickup');
+ const free=MAP.rooms.find(r=>r.patrol);pl.pos.set(free.x+free.w/2,0,free.z+free.h/2);updRooms(.016);ok(free.state==='active' && !free.gates.length,'free encounter');
+ const arena=MAP.rooms.find(r=>r.category==='arena');pl.pos.set(arena.x+arena.w/2,0,arena.z+arena.h/2);updRooms(.016);ok(arena.gates.length>0,'closed arena');
+ for(let wave=1;wave<=arena.waves.length;wave++){startWave(wave);while(S.queue.length){updRooms(1);for(const e of enemies)if(e.encounter===arena)e.dead=true;}updRooms(.1);}
+ ok(arena.state==='cleared' && !arena.gates.length && enemies.some(e=>e.freeRoom===free && !e.dead),'arena released with patrol alive');
  const hidden=MAP.rooms.filter(r=>r.category==='secret');
  ok(hidden.length===1 && MAP.rooms.length===10,'generation bounds');
  const after=flood();ok(MAP.rooms.filter(r=>r.category!=='secret').every(after),'walkable rooms '+seed);
  for(const r of hidden){ok(!after(r),'sealed cache');const door=r.doorGroups[0],lever=inter.find(o=>o.x===door.cx+door.ox*1.5 && o.z===door.cz+door.oz*1.5);lever.use(lever);}
  ok(MAP.rooms.every(flood()),'return path after opening cache');
  pl.pos.set(boss.x+boss.w/2,0,boss.z+boss.h/2);updRooms(.016);ok(S.cur===boss && boss.gates.length,'boss encounter');
- startWave((boss.waves||[]).length+1);killEnemy(S.boss);updRooms(3);ok(boss.state==='cleared' && !boss.gates.length,'boss release');pl.pos.set(boss.exit.x,0,boss.exit.z);ok(!blocked(pl.pos.x,pl.pos.z,.55),'exit collision');updRooms(.016);ok(S.state==='trans','physical exit');updRooms(.7);ok(BIOMES[S.biome].key==='sewers','next chapter');}document.body.textContent='GAME_TEST_PASS';
+ startWave((boss.waves||[]).length+1);killEnemy(S.boss);updRooms(3);ok(boss.state==='cleared' && !boss.gates.length,'boss release');pl.pos.set(boss.exit.x,0,boss.exit.z);ok(!blocked(pl.pos.x,pl.pos.z,.55),'exit collision');updRooms(.016);ok(S.state==='trans','physical exit');updRooms(.7);ok(BIOMES[S.biome].key==='sewers','next chapter');}
+for (const index of new Set([...playSeq('A'), ...playSeq('B')])) {
+ if (lvlOf(index) === 0) continue;
+ loadBiome(index); S.mode='play'; S.state='explore';
+ const boss=MAP.rooms.find(r=>r.t==='boss');
+ ok(boss.locked && !S.hasKey && !keyObjs.length,'fresh lock '+MAP.B.key);
+ const start=MAP.start;
+ pl.pos.set(start.x+start.w/2,0,start.z+start.h*.62);
+ const queue=[], seen=new Set();
+ const add=(x,z)=>{
+   const id=x+','+z;
+   if(seen.has(id) || blocked(x+.5,z+.5,.55)) return;
+   seen.add(id); queue.push([x,z]);
+ };
+ add(Math.floor(pl.pos.x),Math.floor(pl.pos.z));
+ let room;
+ for(let i=0;i<queue.length && !room;i++){
+   const [x,z]=queue[i], found=roomAt(x+.5,z+.5,1.6);
+   if(found?.t==='combat' && !inLava(x+.5,z+.5)){
+     room=found;pl.pos.set(x+.5,0,z+.5);
+   }
+   add(x+1,z);add(x-1,z);add(x,z+1);add(x,z-1);
+ }
+ ok(room,'reachable combat before boss '+MAP.B.key);
+ activateRoom(room,pl);
+ startWave(1);
+ while(S.queue.length){updRooms(1);for(const enemy of enemies)enemy.dead=true;}
+ updRooms(.1);
+ const key=keyObjs[0];
+ ok(key && !blocked(key.x,key.z,.55) && !inLava(key.x,key.z),'safe drop '+MAP.B.key);
+ pl.pos.set(key.x,0,key.z);
+ updKeys(.1);
+ ok(S.hasKey && !boss.locked && !keyObjs.length,'unlocked '+MAP.B.key);
+}
+document.body.textContent='GAME_TEST_PASS';
 }catch(e){document.body.textContent='GAME_TEST_FAIL '+e.stack;}
 await fetch('/finished');
 `+html.slice(end+'requestAnimationFrame(frame);'.length);

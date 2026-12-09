@@ -1703,14 +1703,12 @@ function rollRewards(B, rooms) {
   if (B.key === 'prison' && cr[i]) cr[i++].reward = 'runa'; // o primeiro mapa sempre dá poder e runa: o primeiro chefe precisa ser vencível
   if (cr[i] && Math.random() < extra) cr[i++].reward = pick([['runa', 3], ['vida', 3], ['poder', 2]]);
 }
-/* a porta do chefão começa trancada; a Prisão usa o primeiro combate; os demais mapas sorteiam a sala */
+/* a porta do chefão começa trancada; a chave cai no primeiro combate concluído */
 function lockBoss(rooms) {
   S.hasKey = false; S.keyMsgT = -99;
-  const cs = shuffle(rooms.filter(r => r.t === 'combat')), bosses = rooms.filter(r => r.t === 'boss');
+  const cs = rooms.filter(r => r.t === 'combat'), bosses = rooms.filter(r => r.t === 'boss');
   for (const r of rooms) r.keyRoom = false;
   if (!cs.length || !bosses.length) { S.hasKey = true; return; }
-  const keyRoom = MAP.B.key === DUNGEON.biome ? cs.find(r => r.id === 'p1') || cs[0] : cs[0];
-  keyRoom.keyRoom = true;
   for (const r of bosses) { r.locked = true; closeGates(r); for (const d of r.doorGroups) r.signs.push(makeSign('trancada', d.cx + d.ox * 1.8, 3.4, d.cz + d.oz * 1.8)); }
 }
 function buildBiome(b) {
@@ -15141,6 +15139,7 @@ function startWave(n) {
 function roomCleared(r) {
   clearEmberTrap();
   r.state = 'cleared'; S.rooms++; openGates(r); S.state = 'explore'; S.cur = null;
+  r.keyRoom = !S.hasKey && !keyObjs.length;
   if (r.keyRoom) spawnKey(r);
   if (r.reward) spawnChest(r.x + r.w / 2, r.z + r.h / 2, r.reward);
   else { const g = Math.round((8 + 2 * lvlOf()) * diffMul('gold') * (1 + 0.5 * (NP() - 1))); S.gold += g; floatText(r.x + r.w / 2, 2.6, r.z + r.h / 2, `+${g} ouro`, '#ffd04a', 'big'); }
@@ -15386,17 +15385,17 @@ function spawnChest(x, z, kind, source = 'chest') {
 const keyObjs = [];
 function spawnKey(r) {
   if (S.hasKey || keyObjs.length) return;
-  const center = { x: r.x + r.w / 2, z: r.z + r.h / 2 };
   const safe = p => !blocked(p.x, p.z, 0.55) && !inLava(p.x, p.z);
-  const spots = [];
-  for (let z = r.z + 1.5; z < r.z + r.h - 1; z++) {
-    for (let x = r.x + 1.5; x < r.x + r.w - 1; x++) {
-      const spot = { x, z };
-      if (safe(spot)) spots.push(spot);
+  const player = players.find(pl => !pl.dead && roomAt(pl.pos.x, pl.pos.z) === r && safe(pl.pos))
+    || players.find(pl => !pl.dead && safe(pl.pos));
+  let p = player?.pos;
+  if (p) {
+    for (const [dx, dz] of [[1,0],[-1,0],[0,1],[0,-1]]) {
+      const spot = {x:p.x + dx*2.4,z:p.z + dz*2.4};
+      const clear = [0.6,1.2,1.8,2.4].every(step => safe({x:p.x+dx*step,z:p.z+dz*step}));
+      if (clear && roomAt(spot.x, spot.z) === r) { p = spot; break; }
     }
   }
-  spots.sort((a, b) => d2(a, center) - d2(b, center));
-  const p = spots.find(spot => players.every(pl => pl.dead || d2(pl.pos, spot) >= 2.2 ** 2)) || spots[0] || players.find(pl => !pl.dead && safe(pl.pos))?.pos;
   if (!p) { unlockBoss(); return; }
   const g = new THREE.Group(), gold = BM(0xffd04a);
   part(g, G('kyR', () => new THREE.TorusGeometry(0.28, 0.07, 8, 16)), gold, 0, 0.9, 0);
@@ -15420,7 +15419,7 @@ function updKeys(dt) {
     if (players.some(p => !p.dead && d2(p.pos, k) < 1.8 ** 2)) { scene.remove(k.g); scene.remove(k.sp); keyObjs.splice(i, 1); unlockBoss(); }
   }
   /* aviso na porta trancada */
-  for (const r of MAP.rooms) if (r.locked && S.clock - (S.keyMsgT || -99) > 12 && players.some(p => !p.dead && p.pos.x > r.x - 5 && p.pos.x < r.x + r.w + 5 && p.pos.z > r.z - 5 && p.pos.z < r.z + r.h + 5)) { S.keyMsgT = S.clock; lore('Trancada: procure a chave do chefão em outra sala deste mapa.', 4.5); }
+  for (const r of MAP.rooms) if (r.locked && S.clock - (S.keyMsgT || -99) > 12 && players.some(p => !p.dead && p.pos.x > r.x - 5 && p.pos.x < r.x + r.w + 5 && p.pos.z > r.z - 5 && p.pos.z < r.z + r.h + 5)) { S.keyMsgT = S.clock; lore('Trancada: vença um combate e recolha a chave na sala onde ela cair.', 4.5); }
 }
 function updChests(dt) {
   for (const c of chests) {

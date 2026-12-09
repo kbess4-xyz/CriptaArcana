@@ -154,6 +154,7 @@ function startWave(n) {
 function roomCleared(r) {
   clearEmberTrap();
   r.state = 'cleared'; S.rooms++; openGates(r); S.state = 'explore'; S.cur = null;
+  r.keyRoom = !S.hasKey && !keyObjs.length;
   if (r.keyRoom) spawnKey(r);
   if (r.reward) spawnChest(r.x + r.w / 2, r.z + r.h / 2, r.reward);
   else { const g = Math.round((8 + 2 * lvlOf()) * diffMul('gold') * (1 + 0.5 * (NP() - 1))); S.gold += g; floatText(r.x + r.w / 2, 2.6, r.z + r.h / 2, `+${g} ouro`, '#ffd04a', 'big'); }

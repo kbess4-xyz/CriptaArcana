@@ -29,17 +29,17 @@ function spawnChest(x, z, kind, source = 'chest') {
 const keyObjs = [];
 function spawnKey(r) {
   if (S.hasKey || keyObjs.length) return;
-  const center = { x: r.x + r.w / 2, z: r.z + r.h / 2 };
   const safe = p => !blocked(p.x, p.z, 0.55) && !inLava(p.x, p.z);
-  const spots = [];
-  for (let z = r.z + 1.5; z < r.z + r.h - 1; z++) {
-    for (let x = r.x + 1.5; x < r.x + r.w - 1; x++) {
-      const spot = { x, z };
-      if (safe(spot)) spots.push(spot);
+  const player = players.find(pl => !pl.dead && roomAt(pl.pos.x, pl.pos.z) === r && safe(pl.pos))
+    || players.find(pl => !pl.dead && safe(pl.pos));
+  let p = player?.pos;
+  if (p) {
+    for (const [dx, dz] of [[1,0],[-1,0],[0,1],[0,-1]]) {
+      const spot = {x:p.x + dx*2.4,z:p.z + dz*2.4};
+      const clear = [0.6,1.2,1.8,2.4].every(step => safe({x:p.x+dx*step,z:p.z+dz*step}));
+      if (clear && roomAt(spot.x, spot.z) === r) { p = spot; break; }
     }
   }
-  spots.sort((a, b) => d2(a, center) - d2(b, center));
-  const p = spots.find(spot => players.every(pl => pl.dead || d2(pl.pos, spot) >= 2.2 ** 2)) || spots[0] || players.find(pl => !pl.dead && safe(pl.pos))?.pos;
   if (!p) { unlockBoss(); return; }
   const g = new THREE.Group(), gold = BM(0xffd04a);
   part(g, G('kyR', () => new THREE.TorusGeometry(0.28, 0.07, 8, 16)), gold, 0, 0.9, 0);
@@ -63,7 +63,7 @@ function updKeys(dt) {
     if (players.some(p => !p.dead && d2(p.pos, k) < 1.8 ** 2)) { scene.remove(k.g); scene.remove(k.sp); keyObjs.splice(i, 1); unlockBoss(); }
   }
   /* aviso na porta trancada */
-  for (const r of MAP.rooms) if (r.locked && S.clock - (S.keyMsgT || -99) > 12 && players.some(p => !p.dead && p.pos.x > r.x - 5 && p.pos.x < r.x + r.w + 5 && p.pos.z > r.z - 5 && p.pos.z < r.z + r.h + 5)) { S.keyMsgT = S.clock; lore('Trancada: procure a chave do chefão em outra sala deste mapa.', 4.5); }
+  for (const r of MAP.rooms) if (r.locked && S.clock - (S.keyMsgT || -99) > 12 && players.some(p => !p.dead && p.pos.x > r.x - 5 && p.pos.x < r.x + r.w + 5 && p.pos.z > r.z - 5 && p.pos.z < r.z + r.h + 5)) { S.keyMsgT = S.clock; lore('Trancada: vença um combate e recolha a chave na sala onde ela cair.', 4.5); }
 }
 function updChests(dt) {
   for (const c of chests) {
