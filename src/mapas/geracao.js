@@ -1,5 +1,5 @@
 function dungeonLayout(biome,seedValue) {
-  if(biome.key!==DUNGEON.biome) return biome;
+  if(biome.key!==DUNGEON.biome) return expandBiome(biome);
   for(let attempt=0;attempt<8;attempt++){
     const layout=generatePrison(biome,(seedValue+attempt)>>>0);
     if(connectedDungeon(layout)) return layout;
@@ -14,21 +14,16 @@ function generatePrison(biome,seedValue){
     for(let i=result.length-1;i>0;i--){const j=Math.floor(rng()*(i+1));[result[i],result[j]]=[result[j],result[i]];}
     return result;
   };
-  const count=([min,max])=>min+Math.floor(rng()*(max-min+1));
-  const {step,passage}=DUNGEON, rows=count(DUNGEON.rows), shift=rows*step;
+  const {step,passage}=DUNGEON, shift=step;
   const rooms=biome.rooms.map(r=>({...r,z:r.z-(r.id==='p0'||r.id==='p1'?0:shift)}));
   const cors=biome.cors.filter((_,i)=>i!==1).map(([x,z,w,h],i)=>[x,z-(i===0?0:shift),w,h]);
-  const secretCount=count(DUNGEON.secrets);
+  const secretCount=DUNGEON.secrets;
   const roles=DUNGEON.roles.slice();
-  const locks=Math.round((rooms.length+rows*3+secretCount)*DUNGEON.lockFraction);
-  while(roles.filter(k=>['arena','ambush'].includes(k)).length+4<locks) roles.push('ambush');
-  if(rows>=4) roles.push('elite');
-  while(roles.length<rows*3) roles.push('exploration');
   const nodes=shuffleLocal(roles).map((category,i)=>{
-    const [w,h]=pick(DUNGEON.templates),cx=50+(i%3-1)*step,cz=72-step*(Math.floor(i/3)+0.5);
+    const [w,h]=pick(DUNGEON.templates),cx=50+(i-1)*step,cz=72-step/2;
     const fight=['arena','ambush'].includes(category);
     const roster=shuffleLocal(DUNGEON.enemies);
-    const waves=fight?Array.from({length:category==='arena'?count(DUNGEON.arenaWaves):1},()=>({[pick(roster)]:2,[roster[0]]:3})):undefined;
+    const waves=fight?[{[roster[1]]:1,[roster[0]]:2}]:undefined;
     const obstacles=[[.24,.24],[.76,.24],[.24,.76],[.76,.76]].filter(()=>rng()<.65);
     const names={arena:'Arena das Correntes',ambush:'Galeria da Emboscada',exploration:'Ronda da Guarda'};
     return {id:'wing'+i,n:names[category]||DUNGEON.names[category],category,t:fight?'combat':'calm',
@@ -46,21 +41,8 @@ function generatePrison(biome,seedValue){
       cors.push([left.x+left.w,az-passage/2,right.x-left.x-left.w,passage]);
     }
   }
-  const candidates=[];
-  for(let i=0;i<nodes.length;i++){
-    if(i%3<2) candidates.push([i,i+1]);
-    if(i+3<nodes.length) candidates.push([i,i+3]);
-  }
-  const edges=shuffleLocal(candidates);
-  const groups=nodes.map((_,i)=>i), spare=[];
-  for(const [a,b] of edges){
-    if(groups[a]===groups[b]){spare.push([a,b]);continue;}
-    const before=groups[b],after=groups[a];
-    groups.forEach((g,i)=>{if(g===before)groups[i]=after;});
-    connect(nodes[a],nodes[b]);
-  }
-  // Add at least one loop to the connected spanning tree.
-  for(const [a,b] of spare.slice(0,count(DUNGEON.cycles))) connect(nodes[a],nodes[b]);
+  connect(nodes[0],nodes[1]);
+  connect(nodes[1],nodes[2]);
   connect(rooms.find(r=>r.id==='p1'),nodes[1]);
   connect(nodes[nodes.length-2],rooms.find(r=>r.id==='p2'));
   for(const parent of shuffleLocal(nodes.filter((_,i)=>i%3!==1)).slice(0,secretCount)){
@@ -76,6 +58,40 @@ function generatePrison(biome,seedValue){
   return {rooms,cors};
 }
 
+function expandBiome(biome) {
+  const level = MAP_LVL[biome.key];
+  if (!level) return biome;
+  const rooms = biome.rooms.slice(), cors = biome.cors.slice();
+  const target = 10 + Math.ceil(level / 2);
+  const encounters = rooms.filter(r => r.t === 'combat' && r.waves?.length);
+  if (!encounters.length) return biome;
+  const occupied = rooms.concat(cors.map(([x,z,w,h]) => ({x,z,w,h})));
+  const overlaps = (a,b) => a.x < b.x+b.w && a.x+a.w > b.x && a.z < b.z+b.h && a.z+a.h > b.z;
+  const size = 16, gap = 6, door = 4;
+  let added = 0;
+  for (let i = 0; i < rooms.length && rooms.length < target; i++) {
+    const parent = rooms[i];
+    if (parent.t === 'start' || parent.t === 'boss') continue;
+    const cx = Math.floor(parent.x + parent.w/2), cz = Math.floor(parent.z + parent.h/2);
+    for (const [dx,dz] of [[-1,0],[1,0],[0,-1],[0,1]]) {
+      const x = dx < 0 ? parent.x-gap-size : dx > 0 ? parent.x+parent.w+gap : cx-size/2;
+      const z = dz < 0 ? parent.z-gap-size : dz > 0 ? parent.z+parent.h+gap : cz-size/2;
+      const corridor = dx
+        ? {x: dx < 0 ? x+size : parent.x+parent.w, z:cz-door/2, w:gap, h:door}
+        : {x:cx-door/2, z:dz < 0 ? z+size : parent.z+parent.h, w:door, h:gap};
+      const room = {id:'annex'+added,n:'Galeria lateral '+(added+1),t:'combat',x,z,w:size,h:size};
+      if (occupied.some(piece => overlaps(piece,room) || overlaps(piece,corridor))) continue;
+      const roster = encounters[added % encounters.length].waves[0];
+      room.waves = [{...roster}];
+      rooms.push(room);
+      cors.push([corridor.x,corridor.z,corridor.w,corridor.h]);
+      occupied.push(room,corridor);
+      added++;
+      break;
+    }
+  }
+  return {rooms,cors};
+}
 function moduleFloor(r,x,z){
   const dx=(x-r.x)/r.w-.5, dz=(z-r.z)/r.h-.5;
   switch(r.shape){

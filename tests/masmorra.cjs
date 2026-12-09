@@ -47,6 +47,16 @@ $('#sheetG [data-weapon="0"]').click();
 ok(pl.weapon===starter && pl.weapons.includes(bow.item),'swap back through inventory');
 closeSheet();
 pl.shielding=true;
+for (const route of ['A','B']) {
+ let previous=10;
+ for (const index of playSeq(route).slice(2)) {
+   const biome=BIOMES[index], layout=dungeonLayout(biome,123);
+   ok(layout.rooms.length>=previous,'room progression '+biome.key+' '+layout.rooms.length+' after '+previous);
+   ok(layout.rooms.length>=10+Math.ceil(lvlOf(index)/2),'room budget '+biome.key);
+   ok(connectedDungeon(layout),'connected expansion '+biome.key);
+   previous=layout.rooms.length;
+ }
+}
 const B=BIOMES[biomeIdx('prison')];
 for(let seed=0;seed<1024;seed++){
  const layout=dungeonLayout(B,seed),rooms=layout.rooms;
@@ -71,7 +81,7 @@ for(const seed of [0,1,2345,987654321,4294967295,...Array.from({length:27},(_,i)
  if(!keyObjs.length) roomCleared(keyRoom);const key=keyObjs[0];ok(!blocked(key.x,key.z,.55),'key blocked');
  pl.pos.set(key.x,0,key.z);updKeys(.1);ok(S.hasKey && !boss.locked,'key pickup');
  const hidden=MAP.rooms.filter(r=>r.category==='secret');
- ok(hidden.length>=1 && MAP.rooms.length>=15 && MAP.rooms.length<=25,'generation bounds');
+ ok(hidden.length===1 && MAP.rooms.length===10,'generation bounds');
  const after=flood();ok(MAP.rooms.filter(r=>r.category!=='secret').every(after),'walkable rooms '+seed);
  for(const r of hidden){ok(!after(r),'sealed cache');const door=r.doorGroups[0],lever=inter.find(o=>o.x===door.cx+door.ox*1.5 && o.z===door.cz+door.oz*1.5);lever.use(lever);}
  ok(MAP.rooms.every(flood()),'return path after opening cache');

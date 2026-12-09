@@ -41,7 +41,7 @@ Cada item em `pl.weapons` tem tipo, raridade, modificadores sorteados e origem. 
 
 A primeira região procedural é a Prisão de Pedra Negra. O prólogo conserva o Pátio de Treino e o Salão do Véu. A campanha escolhe uma seed de 32 bits antes de construir o mapa e reutiliza a seed ao restaurar o ponto de retomada.
 
-Edite os parâmetros em `src/config/masmorra.js`. A prisão reúne seis setores narrativos, três a cinco fileiras de três módulos e uma a três reservas laterais. A árvore de corredores ganha uma a três ligações extras, além do circuito do pátio. O gerador mantém livres os eixos das portas e coloca obstáculos fora desses eixos. O terreno pode formar um salão, uma cruz, um L ou uma arena com cantos cortados.
+Edite os parâmetros em `src/config/masmorra.js`. A prisão reúne seis setores narrativos, três módulos e uma reserva lateral. O gerador mantém livres os eixos das portas e coloca obstáculos fora desses eixos. O terreno pode formar um salão, uma cruz, um L ou uma arena com cantos cortados.
 
 Em `src/mapas/geracao.js`, a seed controla topologia, formatos, patrulhas, ondas e reservas. A máscara de piso orienta colisão, construção e desenho do minimapa. Ao criar outro formato, preserve as entradas cardeais e a continuidade horizontal de cada linha de piso. A prisão termina em uma passagem ao norte do Carcereiro.
 

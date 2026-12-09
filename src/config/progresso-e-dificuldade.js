@@ -49,14 +49,14 @@ const DIFF = () => DIFFS[S.diff] || DIFFS.normal;
 function diffMul(k) { return DIFF()[k]; }
 /* nos primeiros mapas a dificuldade entra pela metade e sobe até o pleno no 4º mapa, para o começo não ser uma parede */
 const tempoNow = () => diffRamp('tempo');
-function diffRamp(k) { const v = DIFF()[k], f = Math.min(1, 0.5 + 0.17 * lvlOf()); return 1 + (v - 1) * f; }
+function diffRamp(k) { const v = DIFF()[k], f = Math.min(1, 0.30 + 0.14 * lvlOf()); return 1 + (v - 1) * f; }
 /* vida dos monstros: curva suave pela posição do mapa na campanha (14 mapas), dificuldade e jogadores */
 function enemyHpMul(T) {
   const n = NP() - 1;
   if (T.ai === 'boss') return diffRamp('hp') * diffMul('boss') * (1 + 0.6 * n) * routeMul();
   return diffRamp('hp') * (1 + 0.12 * lvlOf()) * (1 + 0.3 * n) * routeMul();
 }
-const waveMul = () => (1 + 0.5 * (NP() - 1)) * diffMul('count');
+const waveMul = () => (1 + 0.5 * (NP() - 1)) * diffRamp('count') * Math.min(1.10, 0.78 + 0.045 * lvlOf());
 /* com 3 ou mais jogadores o chefe ganha um ataque a mais em cada fase */
 function bossPool(B, ph) {
   const p = B.pools[ph - 1];
@@ -67,7 +67,7 @@ function bossPool(B, ph) {
 function waveSpawned(e) {
   if (!e) return;
   if (S.forceElite > 0 || (S.cur?.category==='elite' && !S.cur.eliteSpawned)) { makeElite(e); if(S.cur) S.cur.eliteSpawned=true; }
-  else if (Math.random() < diffMul('elite')) makeElite(e);
+  else if (Math.random() < diffMul('elite') * Math.min(1, 0.25 + 0.12 * lvlOf())) makeElite(e);
 }
 function makeElite(e) {
   if (e.elite || isBoss(e)) return;
