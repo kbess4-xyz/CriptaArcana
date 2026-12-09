@@ -81,6 +81,9 @@ function killEnemy(e) {
   }
   if (!isBoss(e) && e.T.ai !== 'bomber' && Math.random() < (diffMul('orb') ?? 0.05) * (e.T.ai === 'brute' || e.elite ? 6 : 1)) dropOrb(e.pos.x, e.pos.z);
   dropGold(e);
+  if (!PRO && !isBoss(e) && !e.T.comp && S.endT < 0 && Math.random() < (e.elite ? 0.05 : 0.012)) {
+    spawnChest(e.pos.x, e.pos.z, 'arma', 'monster');
+  }
   if (isBoss(e)) {
     e.dying = 2.2; for (const pl of players) pl.invuln = Math.max(pl.invuln, 2.6);
     say(BOSSDEF[e.T.boss].death, 3);

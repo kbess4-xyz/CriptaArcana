@@ -10,6 +10,43 @@ ok(menuPage==='home','home');document.querySelector('[data-page="controls"]').cl
 document.querySelector('[data-page="exit"]').click();ok(menuPage==='exit','exit');showMenuPage('home');
 document.querySelector('[data-page="setup"]').click();ok(!document.querySelector('#cards') && !$('#diffs').closest('section').hidden,'setup');
 $('#play').click();const pl=players[0];P=pl;S.mode='play';S.protect=false;S.endT=-1;pl.invuln=0;pl.shielding=true;pl.hp=pl.maxHp;
+
+const starter=pl.weapon;
+const types=['sword','dagger','hammer','bow'];
+for(const type of types) {
+ const model=ARSENAL[type].model;
+ ok(courtyardModels()[model]?.length,'model '+model);
+ const weaker=createWeapon(type,'chest',()=>0);
+ const stronger=createWeapon(type,'merchant',()=>.999);
+ ok(weaker.rarity==='common' && stronger.rarity==='legendary','rarity boundaries');
+ ok(new Set(stronger.affixes).size===4,'distinct legendary affixes');
+ ok(weaponStats(pl,stronger).dmg>weaponStats(pl,weaker).dmg,'rarity damage');
+}
+const rollA=createWeapon('dagger','chest',()=>.1),rollB=createWeapon('dagger','chest',()=>.2);
+ok(rollA.modifiers.damage!==rollB.modifiers.damage && rollA.rarity===rollB.rarity,'unique rolls in same rarity');
+const stock=makeOptions(pl,'arma','merchant');
+ok(stock.filter(o=>o.item?.dropSource==='merchant').length===2,'shop stock');
+const found=makeOptions(pl,'arma','monster');
+ok(found.length===1 && found[0].item.dropSource==='monster','monster drops');
+startChoice('arma');
+const card=CHO.list[0], bow=weaponOffer(pl,'bow','chest');
+card.opts=[bow];
+choose(card,0);
+ok(pl.weapon===bow.item && pl.weapons.includes(starter),'collect and equip');
+ok(pl.mesh.userData.wpn.children[0].geometry===courtyardModels().bow_A_withString[0].geometry,'switch model');
+pl.shielding=false;
+pl.cd.basic=0;
+pl.aim.set(pl.pos.x+10,1,pl.pos.z);
+const shots=projs.length;
+tryCast('basic');
+ok(projs.length===shots+1 && projs.at(-1).weaponCrit.crit===weaponOf(pl).crit,'bow shoots with rolled crit');
+ok(pl.cd.basic===basicCd(pl),'attack cooldown follows weapon');
+openSheet();
+ok($('#sheetG').textContent.includes('Arco de caça') && $('#sheetG').textContent.includes('Espada de viagem'),'inventory comparison');
+$('#sheetG [data-weapon="0"]').click();
+ok(pl.weapon===starter && pl.weapons.includes(bow.item),'swap back through inventory');
+closeSheet();
+pl.shielding=true;
 const B=BIOMES[biomeIdx('prison')];
 for(let seed=0;seed<1024;seed++){
  const layout=dungeonLayout(B,seed),rooms=layout.rooms;

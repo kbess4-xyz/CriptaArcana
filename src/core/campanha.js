@@ -17,6 +17,14 @@ function onRunStart() {
   for (const id of ['#dlg', '#shop', '#sanct']) $(id).classList.add('hide');
   $('#hud').classList.remove('cover'); S.goldShown = -1;
   for (const pl of players) {
+    const gear = snap?.gear?.[pl.slot];
+    if (gear?.weapons[gear.equipped]) {
+      pl.weapons = gear.weapons.slice();
+      pl.weapon = pl.weapons[gear.equipped];
+      pl.tier = gear.tier;
+      pl.branch = gear.branch;
+      setWeapon(pl);
+    }
     pl.maxHp += 10 * upL('vida'); pl.hp = pl.maxHp;
     if (upL('runa') && typeof modPool === 'function') { const m = shuffle(modPool(pl))[0]; if (m) takeRune(pl,m); }
   }

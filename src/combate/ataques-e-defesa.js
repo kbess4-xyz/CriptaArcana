@@ -16,8 +16,9 @@ function hitWithWeapon(pl, e, dmg, opts = {}) {
   if (e.inv>0) return;
   dmg *= 1+resonance(pl.extraRunes || 0);
   const chilled=e.st.chill>0, opening=e.hp>=e.maxHp, finisher=e.hp<e.maxHp*.35;
-  const critical=hasMod(pl,'critico') && (Math.random()<.1 || (e.markT>0 && hasSyn(pl,'pontoFraco')));
-  if (critical) { dmg *= 2; opts = { ...opts, color: '#ffd04a', cls: 'big' }; }
+  const W = opts.from?.weaponCrit || weaponOf(pl), runeCrit = hasMod(pl,'critico');
+  const critical = Math.random() < W.crit + (runeCrit ? 0.10 : 0) || (runeCrit && e.markT > 0 && hasSyn(pl,'pontoFraco'));
+  if (critical) { dmg *= runeCrit ? Math.max(2, W.critMult) : W.critMult; opts = { ...opts, color: '#ffd04a', cls: 'big' }; }
   S.inBasic = true; hurtEnemy(e, dmg, opts); S.inBasic = false;
   const defeatedByImpact=e.dead;
   invokeRuneEvent(pl,'third',e.pos);
@@ -54,7 +55,7 @@ function fireBasic(o, dx, dz) {
   const lats = o.twin ? [-0.32, 0.32] : [0];
   for (const [da, mul] of list) for (const lat of lats) {
     const a = a0 + da, ux = Math.sin(a), uz = Math.cos(a);
-    shoot({ ...o, x: P.pos.x + ux * 0.8 + uz * lat, z: P.pos.z + uz * 0.8 - ux * lat, dx: ux, dz: uz, dmg: o.dmg * mul, pierce: (o.pierce || 0) + (hasMod(P, 'perfura') ? 1 : 0), bounce: (o.bounce || 0) + (hasMod(P, 'ricochete') ? 1 : 0), basic: true, pl: P });
+    shoot({ ...o, x: P.pos.x + ux * 0.8 + uz * lat, z: P.pos.z + uz * 0.8 - ux * lat, dx: ux, dz: uz, dmg: o.dmg * mul, pierce: (o.pierce || 0) + (hasMod(P, 'perfura') ? 1 : 0), bounce: (o.bounce || 0) + (hasMod(P, 'ricochete') ? 1 : 0), basic: true, pl: P, weaponCrit: weaponOf(P) });
   }
 }
 function meleeWeapon(range, arc, dmgFn, opts) {

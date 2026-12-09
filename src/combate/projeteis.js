@@ -8,7 +8,7 @@ function shoot(o) {
     m.add(sh, aura, tip); m.rotation.y = Math.atan2(o.dx, o.dz); }
   else { m = new THREE.Mesh(G('proj', () => new THREE.SphereGeometry(1, 12, 10)), BM(o.color)); m.scale.setScalar(size); }
   m.position.set(o.x, 1, o.z); scene.add(m);
-  projs.push({ m, x: o.x, z: o.z, vx: o.dx * o.speed, vz: o.dz * o.speed, dmg: o.dmg, r: size + 0.18, life: o.life ?? 1.5, owner: o.owner || 'p', status: o.status, dur: o.dur || 0, trail: o.trail ?? o.color, pierce: o.pierce || 0, hit: o.hit || new Set(), color: o.color, knock: o.knock || 0, src: o.src, size, onEnd: o.onEnd, basic: !!o.basic, pl: o.pl, splash: o.splash || 0, bounce: o.bounce || 0, web: !!o.web, homing: o.homing || 0, child: !!o.child, grow: !!o.grow });
+  projs.push({ m, x: o.x, z: o.z, vx: o.dx * o.speed, vz: o.dz * o.speed, dmg: o.dmg, r: size + 0.18, life: o.life ?? 1.5, owner: o.owner || 'p', status: o.status, dur: o.dur || 0, trail: o.trail ?? o.color, pierce: o.pierce || 0, hit: o.hit || new Set(), color: o.color, knock: o.knock || 0, src: o.src, size, onEnd: o.onEnd, basic: !!o.basic, pl: o.pl, weaponCrit: o.weaponCrit, splash: o.splash || 0, bounce: o.bounce || 0, web: !!o.web, homing: o.homing || 0, child: !!o.child, grow: !!o.grow });
 }
 function nearestEnemy(x, z, range, skip) {
   let best = null, bd = range * range;

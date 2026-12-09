@@ -1,14 +1,19 @@
 /* ---------- ficha do herói ---------- */
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 function sheetHTML(pl, compact) {
-  const c = ADVENTURER, W = weaponOf(pl), T = WEAPON_TREE[weaponProfile(pl)], wi = pl.tier > 1 ? T.br[pl.branch || 'a'].icon : T.icon;
+  const c = ADVENTURER, W = weaponOf(pl), T = WEAPON_TREE[weaponProfile(pl)], wi = equippedType(pl).tree && pl.tier > 1 ? T.br[pl.branch || 'a'].icon : equippedType(pl).icon;
   const pct = v => Math.round(v * 100) + '%';
   const runes = pl.mods.map(k=>`<div class="srune" title="${esc(MODS[k].d)}">${svgI(MODS[k].icon)}<span>${MODS[k].n} · ${runeRank(pl,k)}</span></div>`).join('') || '<small>Nenhuma runa equipada</small>';
   const pws = ['q', 'e', 'r'].map(s => { const id = pwOf(pl, s), a = id && pwDef(pl, id); return `<div class="spw${s === 'r' ? ' sp' : ''}${a ? '' : ' empty'}"><kbd>${keyLabel(pl, s)}</kbd>${a ? svgI(a.icon) : svgI('lock')}<div><b>${a ? a.n : 'Vazio'}</b> <em>${s === 'r' ? 'especial' : 'normal'}</em>${!compact && a ? `<small>${a.d} Recarga ${(a.cd * pl.cdMul[s]).toFixed(1)} s.</small>` : ''}</div></div>`; }).join('');
   const syn = synList(pl), boons = (pl.boons || []).map(k => BOONS[k].slot ? `${BOONS[k].n} ${KEYN[BOONS[k].slot]}` : BOONS[k].n);
   return `<div class="sheet" style="--pc:${pl.css}">
     ${compact ? '' : `<div class="shead"><div class="portrait">${svgI('sword')}</div><div><b>${c.name}</b> <span>${c.title}</span><br><small>J${pl.slot + 1}</small></div></div>`}
-    <div class="sblk"><h4>Arma</h4><div class="swpn">${svgI(wi)}<div><b>${W.n}</b> <span class="pips">${'◆'.repeat(pl.tier)}${'◇'.repeat(3 - pl.tier)}</span><br><small>${branchName(pl)}${compact ? '' : ' · ' + W.d}</small></div></div></div>
+    <div class="sblk"><h4>Arma</h4><div class="swpn">${svgI(wi)}<div><b>${W.n}</b> <span class="pips">${'◆'.repeat(pl.tier)}${'◇'.repeat(3 - pl.tier)}</span><br><small>${branchName(pl)}${compact ? '' : ' · ' + W.d}</small><small>${WEAPON_RARITIES[pl.weapon.rarity].name} · ${weaponStatLine(W)}</small></div></div></div>
+    ${compact || pl.weapons.length < 2 ? '' : `<div class="sblk"><h4>Armas coletadas</h4>${pl.weapons.map((item, index) => {
+      if (item === pl.weapon) return '';
+      const stats = weaponStats(pl, item);
+      return `<button type="button" class="copt" data-equip-player="${pl.slot}" data-weapon="${index}"><span class="txt"><b>Equipar ${stats.n} · ${WEAPON_RARITIES[item.rarity].name}</b><small>${weaponStatLine(stats)}</small></span></button>`;
+    }).join('')}</div>`}
     <div class="sblk"><h4>Runas · ${runeTotal(pl)}${pl.extraRunes ? ` · +${Math.round(resonance(pl.extraRunes)*100)}% no básico` : ''}</h4><div class="srunes">${runes}</div></div>
     <div class="sblk"><h4>Poderes</h4>${pws}</div>
     ${syn.length ? `<div class="sblk"><h4>Sinergias ativas</h4>${syn.map(k => `<div class="ssyn">${svgI('synergy')}<div><b>${SYN[k].n}</b>${compact ? '' : `<small>${SYN[k].d}</small>`}</div></div>`).join('')}</div>` : ''}
@@ -51,14 +56,23 @@ function sheetHTML(pl, compact) {
 `;
   document.head.appendChild(st);
   const d = document.createElement('div'); d.id = 'sheetScr'; d.className = 'scr hide';
-  d.innerHTML = '<div class="mbox"><h1 style="font-size:clamp(30px,4.5vw,48px)">Ficha dos heróis</h1><p class="lead">O jogo está pausado. Tab, Esc ou Select fecham.</p><div class="sgrid" id="sheetG"></div></div>';
+  d.innerHTML = '<div class="mbox"><h1 style="font-size:clamp(30px,4.5vw,48px)">Ficha dos heróis</h1><p class="lead">O jogo está pausado. Esc ou Select fecham.</p><div class="sgrid" id="sheetG"></div></div>';
   document.body.appendChild(d);
 })();
 function openSheet() { if (S.mode !== 'play' || !players.length) return; S.mode = 'sheet'; S.sheetSeen = true; mouseL = mouseR = false; for (const k in keys) keys[k] = false; $('#sheetG').innerHTML = players.map(pl => sheetHTML(pl, false)).join(''); $('#sheetScr').classList.remove('hide'); }
 function closeSheet() { if (S.mode !== 'sheet') return; S.mode = 'play'; $('#sheetScr').classList.add('hide'); }
 addEventListener('keydown', e => {
-  if (e.code === 'Tab') { e.preventDefault(); if (S.mode === 'play') openSheet(); else if (S.mode === 'sheet') closeSheet(); return; }
+  if (e.code === 'Tab' && S.mode === 'play') { e.preventDefault(); openSheet(); return; }
   if (S.mode === 'sheet' && (e.code === 'Escape' || e.code === 'KeyP')) { e.preventDefault(); closeSheet(); }
+});
+$('#sheetG').addEventListener('click', e => {
+  const button = e.target.closest('[data-equip-player]');
+  if (!button || S.mode !== 'sheet') return;
+  const pl = players.find(player => player.slot === Number(button.dataset.equipPlayer));
+  const item = pl?.weapons[Number(button.dataset.weapon)];
+  if (!item) return;
+  equipWeapon(pl, item);
+  $('#sheetG').innerHTML = players.map(player => sheetHTML(player, false)).join('');
 });
 let pauseSheetOn = false;
 (function sheetLoop() {

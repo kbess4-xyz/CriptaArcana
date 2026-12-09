@@ -63,12 +63,8 @@ const WEAPON_TREE = {
         { n: 'Martelo Rúnico', d: 'O terceiro golpe congela uma área bem maior.', dmg: 24, third: 34, cd: 0.5, bigFreeze: true },
         { n: 'Martelo do Trovão', d: 'O terceiro golpe também chama um raio dos céus.', dmg: 28, third: 40, cd: 0.47, bigFreeze: true, thunder: true }] } } }
 };
-function weaponOf(pl) {
-  const T = WEAPON_TREE[weaponProfile(pl)];
-  if (pl.tier <= 1) return equippedType(pl).base;
-  return T.br[pl.branch || 'a'].tiers[Math.min(pl.tier, 3) - 2];
-}
-const branchName = pl => pl.tier > 1 ? WEAPON_TREE[weaponProfile(pl)].br[pl.branch || 'a'].n : 'Arma inicial';
+function weaponOf(pl) { return weaponStats(pl); }
+const branchName = pl => equippedType(pl).tree && pl.tier > 1 ? WEAPON_TREE[weaponProfile(pl)].br[pl.branch || 'a'].n : 'Nível ' + pl.tier;
 
 /* ---------- catálogo de poderes ---------- */
 const PW = { walls: [], orbs: [], storms: [], stars: [], owls: [], marks: [], delays: [], map: null, trapSeen: new Map() };
@@ -393,7 +389,7 @@ CAST.kael.basic = function () {
 };
 CAST.nyra.basic = function () {
   const W = weaponOf(P), imp = !!W.wave, tes = !!W.chain;
-  P.combo = (P.combo + 1) % 3; const third = P.combo === 0, range = imp ? 3.3 : 3.0;
+  P.combo = (P.combo + 1) % 3; const third = P.combo === 0, range = W.reach;
   const [dx, dz, a0, hits] = meleeWeapon(range, imp ? 1.25 : 1.0, () => third ? W.third : W.dmg, { knock: third ? (imp ? 3.2 : 1.8) : (imp ? 1.3 : 0.5), status: third ? 'stun' : null, dur: third ? (imp ? 1.2 : 0.8) : 2, color: tes ? '#fff0a0' : imp ? '#ffd0a0' : '#e8ffff' });
   if (W.shockAll) for (const h of hits) if (!h.dead && Math.random() < 0.35) applyStatus(h, 'shock', 2.5);
   const c1 = tes ? 0xffe14a : imp ? 0xffb070 : 0x5ff2e0, side = P.combo % 2 ? 1 : -1, sw = imp ? 1.3 : 1.0;

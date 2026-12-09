@@ -13,6 +13,7 @@ function makePlayer(slot, input, char) {
     r: 0.55, hp:c.hp, maxHp:c.hp, speed:c.speed, cd: { basic: 0, q: 0, e: 0, r: 0, dash: 0 }, energy: 100, shielding: false, invuln: 0, dash: null, leap: null, charge: null, storm: 0, stormT: 0,
     combo: 0, kb: new THREE.Vector3(), face: 0, walk: 0, castT: 0, punch: 0, punchSide: 0, dead: false, hurtV: 0, hzT: 0, revT: 0, mx: 0, mz: 0,
     tier: 1, mods: [], unlocked: { q: false, e: false, r: false }, cdMul: { q: 1, e: 1, r: 1 }, dashCd: DASH.cd, shieldCost: 1, slowT: 0, slowK: 0.55, iceT: 0, iv: new THREE.Vector3(), lockT: 0, vamp: 0, vampT: 0 };
+  pl.weapons = [pl.weapon];
   setWeapon(pl);
   return pl;
 }

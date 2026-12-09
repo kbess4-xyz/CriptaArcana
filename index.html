@@ -383,7 +383,7 @@ const MODS = {
   eco: { n: 'Onda de Choque', d: 'Todo golpe solta uma onda curta (30% do dano) que atravessa os inimigos.', icon: 'wave', only: 'melee' },
   furia: { n: 'Fúria', d: 'Seu ataque básico fica 10% mais rápido.', icon: 'dash' },
   vampiro: { n: 'Vampirismo', d: 'Cada acerto do ataque básico recupera 1 de vida (até 3 por segundo).', icon: 'heart' },
-  critico: { n: 'Golpe Crítico', d: '10% de chance de causar o dobro de dano.', icon: 'star' }
+  critico: { n: 'Golpe Crítico', d: 'Soma 10 pontos percentuais à chance de crítico e garante multiplicador de pelo menos ×2.', icon: 'star' }
 };
 const runeTriggers = {
   dash:['da Travessia','Ao iniciar uma esquiva',5],
@@ -2424,7 +2424,7 @@ function setWeapon(pl) {
   if (ud.wpn) pl.mesh.remove(ud.wpn);
   const model=equippedType(pl).model;
   const g=new THREE.Group();
-  for(const {geometry,material} of courtyardModels()[model]){
+  for(const {geometry,material} of courtyardModels()[model] || []){
     const mesh=new THREE.Mesh(geometry,material); mesh.castShadow=true; g.add(mesh);
   }
   g.position.set(0.48,1.05,0.26);
@@ -3002,6 +3002,9 @@ function killEnemy(e) {
   }
   if (!isBoss(e) && e.T.ai !== 'bomber' && Math.random() < (diffMul('orb') ?? 0.05) * (e.T.ai === 'brute' || e.elite ? 6 : 1)) dropOrb(e.pos.x, e.pos.z);
   dropGold(e);
+  if (!PRO && !isBoss(e) && !e.T.comp && S.endT < 0 && Math.random() < (e.elite ? 0.05 : 0.012)) {
+    spawnChest(e.pos.x, e.pos.z, 'arma', 'monster');
+  }
   if (isBoss(e)) {
     e.dying = 2.2; for (const pl of players) pl.invuln = Math.max(pl.invuln, 2.6);
     say(BOSSDEF[e.T.boss].death, 3);
@@ -3492,7 +3495,7 @@ function shoot(o) {
     m.add(sh, aura, tip); m.rotation.y = Math.atan2(o.dx, o.dz); }
   else { m = new THREE.Mesh(G('proj', () => new THREE.SphereGeometry(1, 12, 10)), BM(o.color)); m.scale.setScalar(size); }
   m.position.set(o.x, 1, o.z); scene.add(m);
-  projs.push({ m, x: o.x, z: o.z, vx: o.dx * o.speed, vz: o.dz * o.speed, dmg: o.dmg, r: size + 0.18, life: o.life ?? 1.5, owner: o.owner || 'p', status: o.status, dur: o.dur || 0, trail: o.trail ?? o.color, pierce: o.pierce || 0, hit: o.hit || new Set(), color: o.color, knock: o.knock || 0, src: o.src, size, onEnd: o.onEnd, basic: !!o.basic, pl: o.pl, splash: o.splash || 0, bounce: o.bounce || 0, web: !!o.web, homing: o.homing || 0, child: !!o.child, grow: !!o.grow });
+  projs.push({ m, x: o.x, z: o.z, vx: o.dx * o.speed, vz: o.dz * o.speed, dmg: o.dmg, r: size + 0.18, life: o.life ?? 1.5, owner: o.owner || 'p', status: o.status, dur: o.dur || 0, trail: o.trail ?? o.color, pierce: o.pierce || 0, hit: o.hit || new Set(), color: o.color, knock: o.knock || 0, src: o.src, size, onEnd: o.onEnd, basic: !!o.basic, pl: o.pl, weaponCrit: o.weaponCrit, splash: o.splash || 0, bounce: o.bounce || 0, web: !!o.web, homing: o.homing || 0, child: !!o.child, grow: !!o.grow });
 }
 function nearestEnemy(x, z, range, skip) {
   let best = null, bd = range * range;
@@ -3572,8 +3575,9 @@ function hitWithWeapon(pl, e, dmg, opts = {}) {
   if (e.inv>0) return;
   dmg *= 1+resonance(pl.extraRunes || 0);
   const chilled=e.st.chill>0, opening=e.hp>=e.maxHp, finisher=e.hp<e.maxHp*.35;
-  const critical=hasMod(pl,'critico') && (Math.random()<.1 || (e.markT>0 && hasSyn(pl,'pontoFraco')));
-  if (critical) { dmg *= 2; opts = { ...opts, color: '#ffd04a', cls: 'big' }; }
+  const W = opts.from?.weaponCrit || weaponOf(pl), runeCrit = hasMod(pl,'critico');
+  const critical = Math.random() < W.crit + (runeCrit ? 0.10 : 0) || (runeCrit && e.markT > 0 && hasSyn(pl,'pontoFraco'));
+  if (critical) { dmg *= runeCrit ? Math.max(2, W.critMult) : W.critMult; opts = { ...opts, color: '#ffd04a', cls: 'big' }; }
   S.inBasic = true; hurtEnemy(e, dmg, opts); S.inBasic = false;
   const defeatedByImpact=e.dead;
   invokeRuneEvent(pl,'third',e.pos);
@@ -3610,7 +3614,7 @@ function fireBasic(o, dx, dz) {
   const lats = o.twin ? [-0.32, 0.32] : [0];
   for (const [da, mul] of list) for (const lat of lats) {
     const a = a0 + da, ux = Math.sin(a), uz = Math.cos(a);
-    shoot({ ...o, x: P.pos.x + ux * 0.8 + uz * lat, z: P.pos.z + uz * 0.8 - ux * lat, dx: ux, dz: uz, dmg: o.dmg * mul, pierce: (o.pierce || 0) + (hasMod(P, 'perfura') ? 1 : 0), bounce: (o.bounce || 0) + (hasMod(P, 'ricochete') ? 1 : 0), basic: true, pl: P });
+    shoot({ ...o, x: P.pos.x + ux * 0.8 + uz * lat, z: P.pos.z + uz * 0.8 - ux * lat, dx: ux, dz: uz, dmg: o.dmg * mul, pierce: (o.pierce || 0) + (hasMod(P, 'perfura') ? 1 : 0), bounce: (o.bounce || 0) + (hasMod(P, 'ricochete') ? 1 : 0), basic: true, pl: P, weaponCrit: weaponOf(P) });
   }
 }
 function meleeWeapon(range, arc, dmgFn, opts) {
@@ -3922,6 +3926,7 @@ function makePlayer(slot, input, char) {
     r: 0.55, hp:c.hp, maxHp:c.hp, speed:c.speed, cd: { basic: 0, q: 0, e: 0, r: 0, dash: 0 }, energy: 100, shielding: false, invuln: 0, dash: null, leap: null, charge: null, storm: 0, stormT: 0,
     combo: 0, kb: new THREE.Vector3(), face: 0, walk: 0, castT: 0, punch: 0, punchSide: 0, dead: false, hurtV: 0, hzT: 0, revT: 0, mx: 0, mz: 0,
     tier: 1, mods: [], unlocked: { q: false, e: false, r: false }, cdMul: { q: 1, e: 1, r: 1 }, dashCd: DASH.cd, shieldCost: 1, slowT: 0, slowK: 0.55, iceT: 0, iv: new THREE.Vector3(), lockT: 0, vamp: 0, vampT: 0 };
+  pl.weapons = [pl.weapon];
   setWeapon(pl);
   return pl;
 }
@@ -4127,28 +4132,109 @@ function updDrops(dt) {
 }
 
 const ADVENTURER = {name:'Aventureiro',title:'Viajante da cripta',hp:120,speed:7};
+const SHARED_POWERS = {q:'corte', e:'salto', r:'lamina'};
 const ARSENAL = {
   sword: {
-    name:'Espada de viagem', model:'sword_A', icon:'sword', kind:'melee',
-    base:{n:'Espada de viagem',d:'Corte frontal de curto alcance.',dmg:12,cd:0.36},
-    reach:2.8, arc:0.95, profile:'nyra',
-    abilities:{q:'corte',e:'salto',r:'lamina'},
-    basic(pl,type) {
-      if(pl.tier>1) return CAST[type.profile].basic();
-      meleeWeapon(type.reach,type.arc,()=>weaponOf(pl).dmg,{knock:0.6});
-      pl.punch=0.14; pl.punchSide=1-pl.punchSide;
+    model:'sword_A', icon:'sword', kind:'melee', profile:'nyra', abilities:SHARED_POWERS, tree:true,
+    base:{n:'Espada de viagem',d:'Corte frontal equilibrado.',dmg:12,cd:0.36,reach:2.8,crit:0.05,critMult:1.65},
+    basic(pl) {
+      if (pl.tier > 1) return CAST.nyra.basic();
+      swingWeapon(pl, 0.95, 0.6);
+    }
+  },
+  dagger: {
+    model:'dagger_B', icon:'sword', kind:'melee', profile:'nyra', abilities:SHARED_POWERS,
+    base:{n:'Adaga do batedor',d:'Golpes rápidos. O terceiro corte causa 50% mais dano.',dmg:8,cd:0.24,reach:1.75,crit:0.13,critMult:1.8},
+    basic(pl) {
+      pl.combo = (pl.combo + 1) % 3;
+      swingWeapon(pl, 0.72, 0.18, pl.combo === 0 ? 1.5 : 1);
+    }
+  },
+  hammer: {
+    model:'hammer_A', icon:'hammer', kind:'melee', profile:'nyra', abilities:SHARED_POWERS,
+    base:{n:'Martelo do guardião',d:'Golpe lento e amplo que empurra inimigos. O terceiro golpe amplia o arco.',dmg:25,cd:0.73,reach:3.3,crit:0.04,critMult:2.1},
+    basic(pl) {
+      pl.combo = (pl.combo + 1) % 3;
+      swingWeapon(pl, pl.combo === 0 ? 1.85 : 1.2, pl.combo === 0 ? 2.8 : 1.55);
+    }
+  },
+  bow: {
+    model:'bow_A_withString', icon:'bow', kind:'ranged', profile:'nyra', abilities:SHARED_POWERS,
+    base:{n:'Arco de caça',d:'Dispara à distância. A terceira flecha atravessa um inimigo.',dmg:13,cd:0.51,reach:17,crit:0.08,critMult:1.75},
+    basic(pl) {
+      const W = weaponOf(pl), [dx, dz] = aimDir(), speed = 28;
+      pl.combo = (pl.combo + 1) % 3;
+      fireBasic({speed, dmg:W.dmg, life:(W.reach - 0.8) / speed, arrow:true, size:0.14,
+        color:0xffdf9a, pierce:pl.combo === 0 ? 1 : 0}, dx, dz);
+      pl.castT = 0.12;
     }
   }
 };
-function createWeapon(type='sword') {
-  if (!Object.hasOwn(ARSENAL,type)) throw Error('Tipo de arma desconhecido: '+type);
-  return {type,rarity:'common',modifiers:[],effects:[],dropSource:null};
+const WEAPON_RARITIES = {
+  common:    {name:'Comum',    weight:52, affixes:0, bonus:0},
+  uncommon:  {name:'Incomum',  weight:28, affixes:1, bonus:0.04},
+  rare:      {name:'Rara',     weight:13, affixes:2, bonus:0.08},
+  epic:      {name:'Épica',    weight:6,  affixes:3, bonus:0.13},
+  legendary: {name:'Lendária', weight:1,  affixes:4, bonus:0.18}
+};
+const WEAPON_AFFIXES = {
+  damage: {name:'Potência', value:0.10},
+  speed: {name:'Agilidade', value:0.09},
+  reach: {name:'Alcance', value:0.10},
+  crit: {name:'Precisão', value:0.045},
+  critMult: {name:'Impacto crítico', value:0.18}
+};
+function createWeapon(type = 'sword', source = null, rng = Math.random) {
+  if (!Object.hasOwn(ARSENAL, type)) throw Error('Tipo de arma desconhecido: ' + type);
+  if (!source) return {type, rarity:'common', modifiers:{}, dropSource:null};
+  const rarities = Object.entries(WEAPON_RARITIES);
+  let step = rng() * rarities.reduce((sum, [, entry]) => sum + entry.weight, 0);
+  const [rarity, config] = rarities.find(([, entry]) => (step -= entry.weight) < 0) || rarities.at(-1);
+  const pool = Object.keys(WEAPON_AFFIXES);
+  const modifiers = {damage:(rng() - 0.5) * 0.14 + config.bonus, speed:(rng() - 0.5) * 0.10};
+  const affixes = [];
+  for (let i = 0; i < config.affixes; i++) {
+    const [key] = pool.splice(Math.floor(rng() * pool.length), 1);
+    modifiers[key] = (modifiers[key] || 0) + WEAPON_AFFIXES[key].value * (0.8 + rng() * 0.4);
+    affixes.push(key);
+  }
+  return {type, rarity, modifiers, affixes, dropSource:source};
 }
 const equippedType = pl => ARSENAL[pl.weapon.type];
 const weaponProfile = pl => equippedType(pl).profile;
+function weaponStats(pl, item = pl.weapon) {
+  const type = ARSENAL[item.type], base = type.base;
+  const tier = type.tree && pl.tier > 1 ? WEAPON_TREE[type.profile].br[pl.branch || 'a'].tiers[Math.min(pl.tier, 3) - 2] : base;
+  const mods = item.modifiers || {};
+  const upgrade = type.tree ? 1 : 1 + (pl.tier - 1) * 0.16;
+  const damageScale = upgrade * (1 + (mods.damage || 0));
+  return {...tier,
+    dmg:Math.round(tier.dmg * damageScale * 10) / 10,
+    third:tier.third == null ? undefined : Math.round(tier.third * damageScale * 10) / 10,
+    cd:tier.cd / (1 + (mods.speed || 0)),
+    reach:(tier.reach ?? (tier.wave ? 3.3 : tier === base ? base.reach : 3.0)) * (1 + (mods.reach || 0)),
+    crit:base.crit + (mods.crit || 0),
+    critMult:base.critMult + (mods.critMult || 0)
+  };
+}
+function swingWeapon(pl, arc, knock, damageScale = 1) {
+  const W = weaponOf(pl);
+  meleeWeapon(W.reach, arc, () => W.dmg * damageScale, {knock});
+  pl.punch = 0.14;
+  pl.punchSide = 1 - pl.punchSide;
+}
+function equipWeapon(pl, item) {
+  if (!pl.weapons.includes(item)) return;
+  pl.weapon = item;
+  pl.combo = 0;
+  setWeapon(pl);
+  buildHUD();
+}
 function equippedBasic(pl) {
-  const type=equippedType(pl);
-  return type.basic(pl,type);
+  return equippedType(pl).basic(pl);
+}
+function weaponStatLine(stats) {
+  return `${stats.dmg} dano · ${(1 / stats.cd).toFixed(2)} atq/s · ${stats.reach.toFixed(1)} alcance · ${(stats.crit * 100).toFixed(1)}% crítico ×${stats.critMult.toFixed(2)}`;
 }
 /* =====================================================================
    PODERES, RAMOS DE ARMA, RUNAS ACUMULÁVEIS, SINERGIAS E FICHA DO HERÓI
@@ -4215,12 +4301,8 @@ const WEAPON_TREE = {
         { n: 'Martelo Rúnico', d: 'O terceiro golpe congela uma área bem maior.', dmg: 24, third: 34, cd: 0.5, bigFreeze: true },
         { n: 'Martelo do Trovão', d: 'O terceiro golpe também chama um raio dos céus.', dmg: 28, third: 40, cd: 0.47, bigFreeze: true, thunder: true }] } } }
 };
-function weaponOf(pl) {
-  const T = WEAPON_TREE[weaponProfile(pl)];
-  if (pl.tier <= 1) return equippedType(pl).base;
-  return T.br[pl.branch || 'a'].tiers[Math.min(pl.tier, 3) - 2];
-}
-const branchName = pl => pl.tier > 1 ? WEAPON_TREE[weaponProfile(pl)].br[pl.branch || 'a'].n : 'Arma inicial';
+function weaponOf(pl) { return weaponStats(pl); }
+const branchName = pl => equippedType(pl).tree && pl.tier > 1 ? WEAPON_TREE[weaponProfile(pl)].br[pl.branch || 'a'].n : 'Nível ' + pl.tier;
 
 /* ---------- catálogo de poderes ---------- */
 const PW = { walls: [], orbs: [], storms: [], stars: [], owls: [], marks: [], delays: [], map: null, trapSeen: new Map() };
@@ -4545,7 +4627,7 @@ CAST.kael.basic = function () {
 };
 CAST.nyra.basic = function () {
   const W = weaponOf(P), imp = !!W.wave, tes = !!W.chain;
-  P.combo = (P.combo + 1) % 3; const third = P.combo === 0, range = imp ? 3.3 : 3.0;
+  P.combo = (P.combo + 1) % 3; const third = P.combo === 0, range = W.reach;
   const [dx, dz, a0, hits] = meleeWeapon(range, imp ? 1.25 : 1.0, () => third ? W.third : W.dmg, { knock: third ? (imp ? 3.2 : 1.8) : (imp ? 1.3 : 0.5), status: third ? 'stun' : null, dur: third ? (imp ? 1.2 : 0.8) : 2, color: tes ? '#fff0a0' : imp ? '#ffd0a0' : '#e8ffff' });
   if (W.shockAll) for (const h of hits) if (!h.dead && Math.random() < 0.35) applyStatus(h, 'shock', 2.5);
   const c1 = tes ? 0xffe14a : imp ? 0xffb070 : 0x5ff2e0, side = P.combo % 2 ? 1 : -1, sw = imp ? 1.3 : 1.0;
@@ -4695,7 +4777,14 @@ function opt(pl, type, key) {
 function skipOpt(pl) { const k = pl.input === 'kb' ? 'Esc' : pl.input === 'kb2' ? 'Backspace' : 'B'; return { type: 'skip', title: S.shopReturn ? 'Não pegar nada' : 'Deixar no baú', desc: `Não pegar nada agora. Tecla ${k}.`, icon: 'arrow', tag: 'Recusar', out: true }; }
 function refuse(c) { const i = c.opts.findIndex(o => o.type === 'skip' || o.type === 'keep'); if (i >= 0) choose(c, i); }
 function weaponOpts(pl) { if (pl.tier === 1) return BRANCH_KEYS.map(k => opt(pl, 'branch', k)); if (pl.tier < 3) return [opt(pl, 'tier')]; return []; }
-function makeOptions(pl, kind) {
+function weaponOffer(pl, type, source) {
+  const item = createWeapon(type, source);
+  const stats = weaponStats(pl, item);
+  const affixes = item.affixes.map(key => WEAPON_AFFIXES[key].name);
+  return {type:'weapon', item, title:stats.n, icon:ARSENAL[type].icon, tag:WEAPON_RARITIES[item.rarity].name,
+    desc:weaponStatLine(stats) + ' · ' + stats.d + (affixes.length ? ' · ' + affixes.join(', ') : '')};
+}
+function makeOptions(pl, kind, source = 'chest') {
   const mods = n => {
     const pool=shuffle(modPool(pl));
     const picks=new Set();
@@ -4711,7 +4800,9 @@ function makeOptions(pl, kind) {
   }, boons = n => shuffle(boonPool(pl)).slice(0, n).map(k => opt(pl, 'boon', k));
   let o = [];
   if (kind === 'arma') {
-    o=pl.tier<3 ? weaponOpts(pl) : mods(3);
+    const count = source === 'monster' ? 1 : 2;
+    o = shuffle(Object.keys(ARSENAL)).slice(0, count).map(type => weaponOffer(pl, type, source));
+    if (source !== 'monster') o.push(...weaponOpts(pl));
   }
   else if (kind === 'runa') o = mods(3);
   else if (kind === 'vida') o = [opt(pl, 'vida')];
@@ -4720,12 +4811,12 @@ function makeOptions(pl, kind) {
     const pick = emptyR && !emptyN ? [spc[0], nrm[0], spc[1] || nrm[1]] : [nrm[0], spc[0], nrm[1] || spc[1]];
     o = pick.filter(Boolean).slice(0, 3).map(k => opt(pl, 'pw', k));
   } else { o.push(...mods(2)); } // relíquia: runas e bênçãos, nunca arma (arma só no baú de arma)
-  if (o.length < (kind === 'arma' || kind === 'runa' || kind === 'reliquia' ? 3 : 1)) o.push(...boons(3 - o.length).filter(b => !o.some(x => x.key === b.key)));
+  if (source !== 'monster' && o.length < (kind === 'arma' || kind === 'runa' || kind === 'reliquia' ? 3 : 1)) o.push(...boons(3 - o.length).filter(b => !o.some(x => x.key === b.key)));
   return o.length ? o : [opt(pl, 'vida')];
 }
-function startChoice(kind, only) {
+function startChoice(kind, only, source = 'chest') {
   const R = REWARDS[kind];
-  CHO = { kind, list: only ? only.map(o => ({ pl: o.pl, opts: o.opts, sel: 0, done: false })) : players.map(pl => ({ pl, opts: makeOptions(pl, kind), sel: 0, done: false })) };
+  CHO = { kind, list: only ? only.map(o => ({ pl: o.pl, opts: o.opts, sel: 0, done: false })) : players.map(pl => ({ pl, opts: makeOptions(pl, kind, source), sel: 0, done: false })) };
   /* a primeira opção é sempre não pegar nada; o cursor começa na primeira recompensa */
   for (const c of CHO.list) { c.opts = [skipOpt(c.pl), ...c.opts.filter(o => o.type !== 'skip')]; c.sel = 1; }
   S.mode = 'choice'; mouseL = mouseR = false; for (const k in keys) keys[k] = false;
@@ -4751,7 +4842,11 @@ function renderChoice() {
 }
 function applyOpt(pl, o) {
   pl.boons = pl.boons || [];
-  if (o.type === 'branch') { pl.branch = o.key; pl.tier = 2; armaBoost(pl); setWeapon(pl); floatText(pl.pos.x, 2.8, pl.pos.z, weaponOf(pl).n + '!', '#ffd27a', 'big'); }
+  if (o.type === 'weapon') {
+    pl.weapons.push(o.item);
+    equipWeapon(pl, o.item);
+  }
+  else if (o.type === 'branch') { pl.branch = o.key; pl.tier = 2; armaBoost(pl); setWeapon(pl); floatText(pl.pos.x, 2.8, pl.pos.z, weaponOf(pl).n + '!', '#ffd27a', 'big'); }
   else if (o.type === 'tier') { pl.tier++; armaBoost(pl); setWeapon(pl); floatText(pl.pos.x, 2.8, pl.pos.z, weaponOf(pl).n + '!', '#ffd27a', 'big'); }
   else if (o.type === 'mod') takeRune(pl,o.key);
   else if (o.type === 'pw') {
@@ -4819,14 +4914,19 @@ $('#chG').addEventListener('click', ev => { const b = ev.target.closest('.copt')
 /* ---------- ficha do herói ---------- */
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 function sheetHTML(pl, compact) {
-  const c = ADVENTURER, W = weaponOf(pl), T = WEAPON_TREE[weaponProfile(pl)], wi = pl.tier > 1 ? T.br[pl.branch || 'a'].icon : T.icon;
+  const c = ADVENTURER, W = weaponOf(pl), T = WEAPON_TREE[weaponProfile(pl)], wi = equippedType(pl).tree && pl.tier > 1 ? T.br[pl.branch || 'a'].icon : equippedType(pl).icon;
   const pct = v => Math.round(v * 100) + '%';
   const runes = pl.mods.map(k=>`<div class="srune" title="${esc(MODS[k].d)}">${svgI(MODS[k].icon)}<span>${MODS[k].n} · ${runeRank(pl,k)}</span></div>`).join('') || '<small>Nenhuma runa equipada</small>';
   const pws = ['q', 'e', 'r'].map(s => { const id = pwOf(pl, s), a = id && pwDef(pl, id); return `<div class="spw${s === 'r' ? ' sp' : ''}${a ? '' : ' empty'}"><kbd>${keyLabel(pl, s)}</kbd>${a ? svgI(a.icon) : svgI('lock')}<div><b>${a ? a.n : 'Vazio'}</b> <em>${s === 'r' ? 'especial' : 'normal'}</em>${!compact && a ? `<small>${a.d} Recarga ${(a.cd * pl.cdMul[s]).toFixed(1)} s.</small>` : ''}</div></div>`; }).join('');
   const syn = synList(pl), boons = (pl.boons || []).map(k => BOONS[k].slot ? `${BOONS[k].n} ${KEYN[BOONS[k].slot]}` : BOONS[k].n);
   return `<div class="sheet" style="--pc:${pl.css}">
     ${compact ? '' : `<div class="shead"><div class="portrait">${svgI('sword')}</div><div><b>${c.name}</b> <span>${c.title}</span><br><small>J${pl.slot + 1}</small></div></div>`}
-    <div class="sblk"><h4>Arma</h4><div class="swpn">${svgI(wi)}<div><b>${W.n}</b> <span class="pips">${'◆'.repeat(pl.tier)}${'◇'.repeat(3 - pl.tier)}</span><br><small>${branchName(pl)}${compact ? '' : ' · ' + W.d}</small></div></div></div>
+    <div class="sblk"><h4>Arma</h4><div class="swpn">${svgI(wi)}<div><b>${W.n}</b> <span class="pips">${'◆'.repeat(pl.tier)}${'◇'.repeat(3 - pl.tier)}</span><br><small>${branchName(pl)}${compact ? '' : ' · ' + W.d}</small><small>${WEAPON_RARITIES[pl.weapon.rarity].name} · ${weaponStatLine(W)}</small></div></div></div>
+    ${compact || pl.weapons.length < 2 ? '' : `<div class="sblk"><h4>Armas coletadas</h4>${pl.weapons.map((item, index) => {
+      if (item === pl.weapon) return '';
+      const stats = weaponStats(pl, item);
+      return `<button type="button" class="copt" data-equip-player="${pl.slot}" data-weapon="${index}"><span class="txt"><b>Equipar ${stats.n} · ${WEAPON_RARITIES[item.rarity].name}</b><small>${weaponStatLine(stats)}</small></span></button>`;
+    }).join('')}</div>`}
     <div class="sblk"><h4>Runas · ${runeTotal(pl)}${pl.extraRunes ? ` · +${Math.round(resonance(pl.extraRunes)*100)}% no básico` : ''}</h4><div class="srunes">${runes}</div></div>
     <div class="sblk"><h4>Poderes</h4>${pws}</div>
     ${syn.length ? `<div class="sblk"><h4>Sinergias ativas</h4>${syn.map(k => `<div class="ssyn">${svgI('synergy')}<div><b>${SYN[k].n}</b>${compact ? '' : `<small>${SYN[k].d}</small>`}</div></div>`).join('')}</div>` : ''}
@@ -4869,14 +4969,23 @@ function sheetHTML(pl, compact) {
 `;
   document.head.appendChild(st);
   const d = document.createElement('div'); d.id = 'sheetScr'; d.className = 'scr hide';
-  d.innerHTML = '<div class="mbox"><h1 style="font-size:clamp(30px,4.5vw,48px)">Ficha dos heróis</h1><p class="lead">O jogo está pausado. Tab, Esc ou Select fecham.</p><div class="sgrid" id="sheetG"></div></div>';
+  d.innerHTML = '<div class="mbox"><h1 style="font-size:clamp(30px,4.5vw,48px)">Ficha dos heróis</h1><p class="lead">O jogo está pausado. Esc ou Select fecham.</p><div class="sgrid" id="sheetG"></div></div>';
   document.body.appendChild(d);
 })();
 function openSheet() { if (S.mode !== 'play' || !players.length) return; S.mode = 'sheet'; S.sheetSeen = true; mouseL = mouseR = false; for (const k in keys) keys[k] = false; $('#sheetG').innerHTML = players.map(pl => sheetHTML(pl, false)).join(''); $('#sheetScr').classList.remove('hide'); }
 function closeSheet() { if (S.mode !== 'sheet') return; S.mode = 'play'; $('#sheetScr').classList.add('hide'); }
 addEventListener('keydown', e => {
-  if (e.code === 'Tab') { e.preventDefault(); if (S.mode === 'play') openSheet(); else if (S.mode === 'sheet') closeSheet(); return; }
+  if (e.code === 'Tab' && S.mode === 'play') { e.preventDefault(); openSheet(); return; }
   if (S.mode === 'sheet' && (e.code === 'Escape' || e.code === 'KeyP')) { e.preventDefault(); closeSheet(); }
+});
+$('#sheetG').addEventListener('click', e => {
+  const button = e.target.closest('[data-equip-player]');
+  if (!button || S.mode !== 'sheet') return;
+  const pl = players.find(player => player.slot === Number(button.dataset.equipPlayer));
+  const item = pl?.weapons[Number(button.dataset.weapon)];
+  if (!item) return;
+  equipWeapon(pl, item);
+  $('#sheetG').innerHTML = players.map(player => sheetHTML(player, false)).join('');
 });
 let pauseSheetOn = false;
 (function sheetLoop() {
@@ -5782,7 +5891,7 @@ const SHOP_ITEMS = {
   vida: { n: 'Coração de troll', d: '+15 de vida máxima para cada herói.', icon: 'heart', base: 38, fn() { for (const p of players) { p.maxHp += 15; p.hp += 15; } } },
   runa: { n: 'Runa à escolha', d: 'Cada herói escolhe uma runa para a arma.', icon: 'rune', base: 45, choice: 'runa' },
   poder: { n: 'Grimório', d: 'Cada herói ganha ou troca um poder.', icon: 'book', base: 60, choice: 'poder' },
-  arma: { n: 'Forja do mercador', d: 'Aprimore a arma equipada.', icon: 'sword', base: 70, choice: 'arma' },
+  arma: { n: 'Armas e forja', d: 'Escolha uma nova arma ou aprimore seu equipamento.', icon: 'sword', base: 70, choice: 'arma' },
   reliq: { n: 'Relíquia rara', d: 'Cada herói escolhe uma relíquia.', icon: 'gem', base: 85, choice: 'reliquia' }
 };
 const MERCHANT = '<span class="merchant-art" role="img" aria-label="Mercador Zéfiro"></span>';
@@ -5818,7 +5927,7 @@ function shopAct(i) {
   const I = SHOP_ITEMS[it.k], pr = shopPrice(it.k);
   if (S.gold < pr) return shopNo();
   S.gold -= pr; it.sold = true;
-  if (I.choice) { $('#shop').classList.add('hide'); S.mode = 'play'; S.shopReturn = true; startChoice(I.choice); }
+  if (I.choice) { $('#shop').classList.add('hide'); S.mode = 'play'; S.shopReturn = true; startChoice(I.choice, undefined, 'merchant'); }
   else { I.fn(); renderShop(); }
 }
 function shopNo() { const el = $('#shop .purse'); if (el) { el.classList.remove('no'); void el.offsetWidth; el.classList.add('no'); } }
@@ -5903,6 +6012,14 @@ function onRunStart() {
   for (const id of ['#dlg', '#shop', '#sanct']) $(id).classList.add('hide');
   $('#hud').classList.remove('cover'); S.goldShown = -1;
   for (const pl of players) {
+    const gear = snap?.gear?.[pl.slot];
+    if (gear?.weapons[gear.equipped]) {
+      pl.weapons = gear.weapons.slice();
+      pl.weapon = pl.weapons[gear.equipped];
+      pl.tier = gear.tier;
+      pl.branch = gear.branch;
+      setWeapon(pl);
+    }
     pl.maxHp += 10 * upL('vida'); pl.hp = pl.maxHp;
     if (upL('runa') && typeof modPool === 'function') { const m = shuffle(modPool(pl))[0]; if (m) takeRune(pl,m); }
   }
@@ -6243,7 +6360,8 @@ function firstOfChapter(b) {
 }
 function saveChapSnap(b) {
   const ch = chapterOf(b);
-  S.chapSnap = { b: ch.first, seed: S.runSeed, gold: S.gold, comp: { ...S.comp }, allies: allies.filter(a => a.d.story).map(a => a.id), fl: S.fl && JSON.parse(JSON.stringify(S.fl)), route: S.route, fagulha: S.fagulha, traitorRefused: S.traitorRefused, memo: {} };
+  S.chapSnap = { b: ch.first, seed: S.runSeed, gold: S.gold, comp: { ...S.comp }, allies: allies.filter(a => a.d.story).map(a => a.id), fl: S.fl && JSON.parse(JSON.stringify(S.fl)), route: S.route, fagulha: S.fagulha, traitorRefused: S.traitorRefused, memo: {},
+    gear: players.map(pl => ({weapons:pl.weapons.slice(), equipped:pl.weapons.indexOf(pl.weapon), tier:pl.tier, branch:pl.branch})) };
 }
 function storyBiomeStart(b, fresh) {
   const B = BIOMES[b], ch = chapterOf(b), M = B.sdef;
@@ -15113,12 +15231,12 @@ function buildChest(kind) {
   g.userData.lid = lid;
   return g;
 }
-function spawnChest(x, z, kind) {
+function spawnChest(x, z, kind, source = 'chest') {
   let p = { x, z };
   for (let k = 0; k < 20 && (blocked(p.x, p.z, 1.1) || inLava(p.x, p.z)); k++) p = { x: x + rand(-5, 5), z: z + rand(-4, 4) };
   const g = buildChest(kind); g.position.set(p.x, 0, p.z); scene.add(g);
   const sp = new THREE.Sprite(signTex('mist').m); sp.scale.set(1.3, 1.3 * 300 / 256, 1); sp.position.set(p.x, 2.4, p.z); scene.add(sp);
-  chests.push({ g, sp, x: p.x, z: p.z, kind, open: false, t: 0, given: false });
+  chests.push({ g, sp, x: p.x, z: p.z, kind, source, open: false, t: 0, given: false });
   const c = REWARDS.mist.col; ringFx(p.x, p.z, c, 2.6, 0.6); emit(p.x, 0.5, p.z, c, 40, { speed: 4, up: 5, life: 0.8, size: 0.6 });
 }
 const keyObjs = [];
@@ -15159,7 +15277,7 @@ function updChests(dt) {
       else continue;
     }
     c.t += dt; c.g.userData.lid.rotation.x = -Math.min(1, c.t / 0.4) * 1.9;
-    if (c.t > 0.55 && !c.given && S.mode === 'play') { c.given = true; startChoice(c.kind); }
+    if (c.t > 0.55 && !c.given && S.mode === 'play') { c.given = true; startChoice(c.kind, undefined, c.source); }
   }
 }
 function updFountains() {

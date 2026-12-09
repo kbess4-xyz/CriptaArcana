@@ -197,7 +197,8 @@ function firstOfChapter(b) {
 }
 function saveChapSnap(b) {
   const ch = chapterOf(b);
-  S.chapSnap = { b: ch.first, seed: S.runSeed, gold: S.gold, comp: { ...S.comp }, allies: allies.filter(a => a.d.story).map(a => a.id), fl: S.fl && JSON.parse(JSON.stringify(S.fl)), route: S.route, fagulha: S.fagulha, traitorRefused: S.traitorRefused, memo: {} };
+  S.chapSnap = { b: ch.first, seed: S.runSeed, gold: S.gold, comp: { ...S.comp }, allies: allies.filter(a => a.d.story).map(a => a.id), fl: S.fl && JSON.parse(JSON.stringify(S.fl)), route: S.route, fagulha: S.fagulha, traitorRefused: S.traitorRefused, memo: {},
+    gear: players.map(pl => ({weapons:pl.weapons.slice(), equipped:pl.weapons.indexOf(pl.weapon), tier:pl.tier, branch:pl.branch})) };
 }
 function storyBiomeStart(b, fresh) {
   const B = BIOMES[b], ch = chapterOf(b), M = B.sdef;

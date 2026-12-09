@@ -32,7 +32,7 @@ const MODS = {
   eco: { n: 'Onda de Choque', d: 'Todo golpe solta uma onda curta (30% do dano) que atravessa os inimigos.', icon: 'wave', only: 'melee' },
   furia: { n: 'Fúria', d: 'Seu ataque básico fica 10% mais rápido.', icon: 'dash' },
   vampiro: { n: 'Vampirismo', d: 'Cada acerto do ataque básico recupera 1 de vida (até 3 por segundo).', icon: 'heart' },
-  critico: { n: 'Golpe Crítico', d: '10% de chance de causar o dobro de dano.', icon: 'star' }
+  critico: { n: 'Golpe Crítico', d: 'Soma 10 pontos percentuais à chance de crítico e garante multiplicador de pelo menos ×2.', icon: 'star' }
 };
 const runeTriggers = {
   dash:['da Travessia','Ao iniciar uma esquiva',5],

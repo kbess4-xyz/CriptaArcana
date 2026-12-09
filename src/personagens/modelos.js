@@ -376,7 +376,7 @@ function setWeapon(pl) {
   if (ud.wpn) pl.mesh.remove(ud.wpn);
   const model=equippedType(pl).model;
   const g=new THREE.Group();
-  for(const {geometry,material} of courtyardModels()[model]){
+  for(const {geometry,material} of courtyardModels()[model] || []){
     const mesh=new THREE.Mesh(geometry,material); mesh.castShadow=true; g.add(mesh);
   }
   g.position.set(0.48,1.05,0.26);

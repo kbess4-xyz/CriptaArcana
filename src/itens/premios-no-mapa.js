@@ -12,12 +12,12 @@ function buildChest(kind) {
   g.userData.lid = lid;
   return g;
 }
-function spawnChest(x, z, kind) {
+function spawnChest(x, z, kind, source = 'chest') {
   let p = { x, z };
   for (let k = 0; k < 20 && (blocked(p.x, p.z, 1.1) || inLava(p.x, p.z)); k++) p = { x: x + rand(-5, 5), z: z + rand(-4, 4) };
   const g = buildChest(kind); g.position.set(p.x, 0, p.z); scene.add(g);
   const sp = new THREE.Sprite(signTex('mist').m); sp.scale.set(1.3, 1.3 * 300 / 256, 1); sp.position.set(p.x, 2.4, p.z); scene.add(sp);
-  chests.push({ g, sp, x: p.x, z: p.z, kind, open: false, t: 0, given: false });
+  chests.push({ g, sp, x: p.x, z: p.z, kind, source, open: false, t: 0, given: false });
   const c = REWARDS.mist.col; ringFx(p.x, p.z, c, 2.6, 0.6); emit(p.x, 0.5, p.z, c, 40, { speed: 4, up: 5, life: 0.8, size: 0.6 });
 }
 const keyObjs = [];
@@ -58,7 +58,7 @@ function updChests(dt) {
       else continue;
     }
     c.t += dt; c.g.userData.lid.rotation.x = -Math.min(1, c.t / 0.4) * 1.9;
-    if (c.t > 0.55 && !c.given && S.mode === 'play') { c.given = true; startChoice(c.kind); }
+    if (c.t > 0.55 && !c.given && S.mode === 'play') { c.given = true; startChoice(c.kind, undefined, c.source); }
   }
 }
 function updFountains() {

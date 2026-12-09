@@ -51,7 +51,14 @@ function opt(pl, type, key) {
 function skipOpt(pl) { const k = pl.input === 'kb' ? 'Esc' : pl.input === 'kb2' ? 'Backspace' : 'B'; return { type: 'skip', title: S.shopReturn ? 'Não pegar nada' : 'Deixar no baú', desc: `Não pegar nada agora. Tecla ${k}.`, icon: 'arrow', tag: 'Recusar', out: true }; }
 function refuse(c) { const i = c.opts.findIndex(o => o.type === 'skip' || o.type === 'keep'); if (i >= 0) choose(c, i); }
 function weaponOpts(pl) { if (pl.tier === 1) return BRANCH_KEYS.map(k => opt(pl, 'branch', k)); if (pl.tier < 3) return [opt(pl, 'tier')]; return []; }
-function makeOptions(pl, kind) {
+function weaponOffer(pl, type, source) {
+  const item = createWeapon(type, source);
+  const stats = weaponStats(pl, item);
+  const affixes = item.affixes.map(key => WEAPON_AFFIXES[key].name);
+  return {type:'weapon', item, title:stats.n, icon:ARSENAL[type].icon, tag:WEAPON_RARITIES[item.rarity].name,
+    desc:weaponStatLine(stats) + ' · ' + stats.d + (affixes.length ? ' · ' + affixes.join(', ') : '')};
+}
+function makeOptions(pl, kind, source = 'chest') {
   const mods = n => {
     const pool=shuffle(modPool(pl));
     const picks=new Set();
@@ -67,7 +74,9 @@ function makeOptions(pl, kind) {
   }, boons = n => shuffle(boonPool(pl)).slice(0, n).map(k => opt(pl, 'boon', k));
   let o = [];
   if (kind === 'arma') {
-    o=pl.tier<3 ? weaponOpts(pl) : mods(3);
+    const count = source === 'monster' ? 1 : 2;
+    o = shuffle(Object.keys(ARSENAL)).slice(0, count).map(type => weaponOffer(pl, type, source));
+    if (source !== 'monster') o.push(...weaponOpts(pl));
   }
   else if (kind === 'runa') o = mods(3);
   else if (kind === 'vida') o = [opt(pl, 'vida')];
@@ -76,12 +85,12 @@ function makeOptions(pl, kind) {
     const pick = emptyR && !emptyN ? [spc[0], nrm[0], spc[1] || nrm[1]] : [nrm[0], spc[0], nrm[1] || spc[1]];
     o = pick.filter(Boolean).slice(0, 3).map(k => opt(pl, 'pw', k));
   } else { o.push(...mods(2)); } // relíquia: runas e bênçãos, nunca arma (arma só no baú de arma)
-  if (o.length < (kind === 'arma' || kind === 'runa' || kind === 'reliquia' ? 3 : 1)) o.push(...boons(3 - o.length).filter(b => !o.some(x => x.key === b.key)));
+  if (source !== 'monster' && o.length < (kind === 'arma' || kind === 'runa' || kind === 'reliquia' ? 3 : 1)) o.push(...boons(3 - o.length).filter(b => !o.some(x => x.key === b.key)));
   return o.length ? o : [opt(pl, 'vida')];
 }
-function startChoice(kind, only) {
+function startChoice(kind, only, source = 'chest') {
   const R = REWARDS[kind];
-  CHO = { kind, list: only ? only.map(o => ({ pl: o.pl, opts: o.opts, sel: 0, done: false })) : players.map(pl => ({ pl, opts: makeOptions(pl, kind), sel: 0, done: false })) };
+  CHO = { kind, list: only ? only.map(o => ({ pl: o.pl, opts: o.opts, sel: 0, done: false })) : players.map(pl => ({ pl, opts: makeOptions(pl, kind, source), sel: 0, done: false })) };
   /* a primeira opção é sempre não pegar nada; o cursor começa na primeira recompensa */
   for (const c of CHO.list) { c.opts = [skipOpt(c.pl), ...c.opts.filter(o => o.type !== 'skip')]; c.sel = 1; }
   S.mode = 'choice'; mouseL = mouseR = false; for (const k in keys) keys[k] = false;
@@ -107,7 +116,11 @@ function renderChoice() {
 }
 function applyOpt(pl, o) {
   pl.boons = pl.boons || [];
-  if (o.type === 'branch') { pl.branch = o.key; pl.tier = 2; armaBoost(pl); setWeapon(pl); floatText(pl.pos.x, 2.8, pl.pos.z, weaponOf(pl).n + '!', '#ffd27a', 'big'); }
+  if (o.type === 'weapon') {
+    pl.weapons.push(o.item);
+    equipWeapon(pl, o.item);
+  }
+  else if (o.type === 'branch') { pl.branch = o.key; pl.tier = 2; armaBoost(pl); setWeapon(pl); floatText(pl.pos.x, 2.8, pl.pos.z, weaponOf(pl).n + '!', '#ffd27a', 'big'); }
   else if (o.type === 'tier') { pl.tier++; armaBoost(pl); setWeapon(pl); floatText(pl.pos.x, 2.8, pl.pos.z, weaponOf(pl).n + '!', '#ffd27a', 'big'); }
   else if (o.type === 'mod') takeRune(pl,o.key);
   else if (o.type === 'pw') {

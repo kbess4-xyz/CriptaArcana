@@ -4,7 +4,7 @@ const SHOP_ITEMS = {
   vida: { n: 'Coração de troll', d: '+15 de vida máxima para cada herói.', icon: 'heart', base: 38, fn() { for (const p of players) { p.maxHp += 15; p.hp += 15; } } },
   runa: { n: 'Runa à escolha', d: 'Cada herói escolhe uma runa para a arma.', icon: 'rune', base: 45, choice: 'runa' },
   poder: { n: 'Grimório', d: 'Cada herói ganha ou troca um poder.', icon: 'book', base: 60, choice: 'poder' },
-  arma: { n: 'Forja do mercador', d: 'Aprimore a arma equipada.', icon: 'sword', base: 70, choice: 'arma' },
+  arma: { n: 'Armas e forja', d: 'Escolha uma nova arma ou aprimore seu equipamento.', icon: 'sword', base: 70, choice: 'arma' },
   reliq: { n: 'Relíquia rara', d: 'Cada herói escolhe uma relíquia.', icon: 'gem', base: 85, choice: 'reliquia' }
 };
 const MERCHANT = '<span class="merchant-art" role="img" aria-label="Mercador Zéfiro"></span>';
@@ -40,7 +40,7 @@ function shopAct(i) {
   const I = SHOP_ITEMS[it.k], pr = shopPrice(it.k);
   if (S.gold < pr) return shopNo();
   S.gold -= pr; it.sold = true;
-  if (I.choice) { $('#shop').classList.add('hide'); S.mode = 'play'; S.shopReturn = true; startChoice(I.choice); }
+  if (I.choice) { $('#shop').classList.add('hide'); S.mode = 'play'; S.shopReturn = true; startChoice(I.choice, undefined, 'merchant'); }
   else { I.fn(); renderShop(); }
 }
 function shopNo() { const el = $('#shop .purse'); if (el) { el.classList.remove('no'); void el.offsetWidth; el.classList.add('no'); } }

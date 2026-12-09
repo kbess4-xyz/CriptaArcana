@@ -33,9 +33,9 @@ Edite os arquivos em `src/` e rode `node build.mjs` a partir desta pasta. Abra o
 
 Todos os jogadores usam a base `ADVENTURER` e o modelo `buildAdventurer`. O lobby registra dispositivos de entrada. O identificador histórico em `pl.char` serve às falas e à campanha. Para implementar combate, consulte `equippedType(pl)`.
 
-Em `src/itens/arsenal.js`, `ARSENAL` define cada tipo compartilhado. A espada de viagem especifica modelo KayKit, ícone, categoria, alcance, arco, dano, intervalo entre ataques, função de ataque e habilidades padrão. O campo `profile` liga o tipo às árvores de aprimoramento, poderes e sinergias existentes. `tryCast` usa o item equipado para despachar o ataque.
+Em `src/itens/arsenal.js`, registre o modelo KayKit, o perfil de poderes, os atributos base e a função de ataque de cada tipo. Para adicionar um modelo KayKit ainda não embutido, inclua o nome em `pack-courtyard.mjs`. O combate despacha o ataque pelo registro da arma equipada.
 
-`createWeapon` cria uma instância por jogador em `pl.weapon`, com campos próprios para raridade, modificadores, efeitos e origem. Para ampliar o registro, acrescente a definição e valide ataque, poderes, renderização e aprimoramento. A primeira etapa disponibiliza somente a espada e usa as recompensas e a forja já existentes.
+Cada item em `pl.weapons` tem tipo, raridade, modificadores sorteados e origem. `weaponStats` combina os dados do item com os atributos do tipo. Baús, mercador e loot de monstros usam o mesmo gerador. Use Tab para abrir a ficha e trocar entre armas coletadas.
 
 ## Masmorra procedural
 
