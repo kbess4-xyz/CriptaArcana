@@ -1,0 +1,53 @@
+const fs=require('fs'),http=require('http'),cp=require('child_process'),path=require('path');
+const os=require('os');
+const profile=fs.mkdtempSync(path.join(os.tmpdir(),'cripta-browser-'));
+let html=fs.readFileSync(path.join(__dirname,'../index.html'),'utf8').replace(/<link [^>]*https:\/\/fonts[^>]+>/g,'').replace('https://cdn.jsdelivr.net/npm/three@0.169.0/build/three.module.js','/three.mjs');
+const end=html.lastIndexOf('requestAnimationFrame(frame);');
+html=html.slice(0,end)+`
+try{
+function ok(value,msg){if(!value)throw Error(msg);}
+ok(menuPage==='home','home');document.querySelector('[data-page="controls"]').click();ok(menuPage==='controls','controls');showMenuPage('home');
+document.querySelector('[data-page="exit"]').click();ok(menuPage==='exit','exit');showMenuPage('home');
+document.querySelector('[data-page="setup"]').click();ok(!document.querySelector('#cards') && !$('#diffs').closest('section').hidden,'setup');
+$('#play').click();const pl=players[0];P=pl;S.mode='play';S.protect=false;S.endT=-1;pl.invuln=0;pl.shielding=true;pl.hp=pl.maxHp;
+const B=BIOMES[biomeIdx('prison')];
+for(let seed=0;seed<1024;seed++){
+ const layout=dungeonLayout(B,seed),rooms=layout.rooms;
+ ok(JSON.stringify(layout)===JSON.stringify(dungeonLayout(B,seed)),'repeatability '+seed);
+ for(let i=0;i<rooms.length;i++)for(const b of rooms.slice(i+1)){
+ const a=rooms[i];ok(a.x+a.w<=b.x || b.x+b.w<=a.x || a.z+a.h<=b.z || b.z+b.h<=a.z,'overlap '+seed);}
+}
+for(const seed of [0,1,2345,987654321,4294967295,...Array.from({length:27},(_,i)=>i*343+42)]){
+ S.runSeed=seed;loadBiome(biomeIdx('prison')); S.mode='play';S.state='explore';
+ const boss=MAP.rooms.find(r=>r.t==='boss');
+ function flood(){
+ const seen=new Set(),q=[],start=MAP.start;function push(x,z){const key=x+','+z;if(seen.has(key)||blocked(x+.5,z+.5,.55))return;seen.add(key);q.push([x,z]);}
+ push(Math.floor(start.x+start.w/2),Math.floor(start.z+start.h*.62));for(let i=0;i<q.length;i++){const [x,z]=q[i];push(x+1,z);push(x-1,z);push(x,z+1);push(x,z-1);}
+ return (r)=>q.some(([x,z])=>x>r.x+1&&x<r.x+r.w-2&&z>r.z+1&&z<r.z+r.h-2);
+ }
+ const before=flood();ok(before(MAP.rooms.find(r=>r.keyRoom))&&!before(boss),'key route '+seed);
+ const free=MAP.rooms.find(r=>r.patrol);pl.pos.set(free.x+free.w/2,0,free.z+free.h/2);updRooms(.016);ok(free.state==='active' && !free.gates.length,'free encounter');
+ const arena=MAP.rooms.find(r=>r.category==='arena');pl.pos.set(arena.x+arena.w/2,0,arena.z+arena.h/2);updRooms(.016);ok(arena.gates.length>0,'closed arena');
+ for(let wave=1;wave<=arena.waves.length;wave++){startWave(wave);while(S.queue.length){updRooms(1);for(const e of enemies)if(e.encounter===arena)e.dead=true;}updRooms(.1);}
+ ok(arena.state==='cleared' && !arena.gates.length && enemies.some(e=>e.freeRoom===free && !e.dead),'arena released with patrol alive');
+ const keyRoom=MAP.rooms.find(r=>r.keyRoom);
+ if(!keyObjs.length) roomCleared(keyRoom);const key=keyObjs[0];ok(!blocked(key.x,key.z,.55),'key blocked');
+ pl.pos.set(key.x,0,key.z);updKeys(.1);ok(S.hasKey && !boss.locked,'key pickup');
+ const hidden=MAP.rooms.filter(r=>r.category==='secret');
+ ok(hidden.length>=1 && MAP.rooms.length>=15 && MAP.rooms.length<=25,'generation bounds');
+ const after=flood();ok(MAP.rooms.filter(r=>r.category!=='secret').every(after),'walkable rooms '+seed);
+ for(const r of hidden){ok(!after(r),'sealed cache');const door=r.doorGroups[0],lever=inter.find(o=>o.x===door.cx+door.ox*1.5 && o.z===door.cz+door.oz*1.5);lever.use(lever);}
+ ok(MAP.rooms.every(flood()),'return path after opening cache');
+ pl.pos.set(boss.x+boss.w/2,0,boss.z+boss.h/2);updRooms(.016);ok(S.cur===boss && boss.gates.length,'boss encounter');
+ startWave((boss.waves||[]).length+1);killEnemy(S.boss);updRooms(3);ok(boss.state==='cleared' && !boss.gates.length,'boss release');pl.pos.set(boss.exit.x,0,boss.exit.z);ok(!blocked(pl.pos.x,pl.pos.z,.55),'exit collision');updRooms(.016);ok(S.state==='trans','physical exit');updRooms(.7);ok(BIOMES[S.biome].key==='sewers','next chapter');}document.body.textContent='GAME_TEST_PASS';
+}catch(e){document.body.textContent='GAME_TEST_FAIL '+e.stack;}
+`+html.slice(end+'requestAnimationFrame(frame);'.length);
+const srv=http.createServer((q,r)=>{if(q.url==='/three.mjs'){r.setHeader('content-type','text/javascript');if(process.env.THREE_MODULE) fs.createReadStream(process.env.THREE_MODULE).pipe(r); else {r.writeHead(302,{Location:'https://cdn.jsdelivr.net/npm/three@0.169.0/build/three.module.js'});r.end();}}else r.end(html)});
+srv.listen(0,'127.0.0.1',()=>cp.execFile(process.env.CHROME_BIN || 'C:/Program Files/Google/Chrome/Application/chrome.exe',['--headless','--no-first-run','--use-angle=swiftshader','--enable-unsafe-swiftshader','--user-data-dir='+profile,'--dump-dom','http://127.0.0.1:'+srv.address().port],{windowsHide:true,timeout:110000,maxBuffer:20000000},(e,out,err)=>{srv.close();const result=out.match(/<body>GAME_TEST[^<]*/)?.[0];console.log(result||String(e||err).slice(-1200));process.exitCode=result?.includes('PASS')?0:1;}));
+
+
+
+
+
+
+

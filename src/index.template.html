@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cripta Arcana</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;800&family=Nunito:wght@400;700;800&display=swap" rel="stylesheet">
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.169.0/build/three.module.js"}}</script>
+<style><!-- GAME_STYLE --></style>
+</head>
+<body>
+<div id="load">Acendendo as tochas da cripta...</div>
+<div id="game"></div>
+<div id="hurt"></div>
+<div id="hud" class="hide">
+  <div id="fx"></div>
+  <aside id="training" class="hide" aria-label="Treino com o Mestre">
+    <strong id="trainingStep"></strong>
+    <p id="trainingSpeech"></p>
+    <p id="trainingAction"></p>
+    <p id="trainingHistory" role="status"></p>
+    <button id="skipTraining" type="button">Pular treinamento</button>
+    <button id="advanceTraining" type="button" class="hide">Avançar em grupo</button>
+  </aside>
+  <div id="help" class="chip">Esc pausa</div>
+  <div id="top"><div id="wave" class="chip">A Cripta</div><div id="left" class="chip">Explorando</div></div>
+  <div id="kills" class="chip">Abates: 0</div>
+  <div id="gold" class="chip" title="Ouro do grupo"></div>
+  <div id="iprompt" class="hide"></div>
+  <canvas id="mini" width="360" height="360" aria-label="Minimapa"></canvas>
+  <div id="bossbox" class="hide"><div class="bn" id="bossname"></div><div class="bar boss"><i id="bosshp"></i></div></div>
+  <div id="banner"></div>
+  <div id="sub"></div>
+  <div id="pls"></div>
+</div>
+<div id="fade"></div>
+<div id="menu" class="scr hide"><div class="mbox">
+<section data-screen="home" class="title-menu"><h1>Cripta Arcana</h1><nav aria-label="Menu principal"><button class="btn" data-page="setup">Jogar campanha</button><button class="btn alt" id="sanctB">Santuário</button><button class="btn alt" data-page="controls">Controles</button><button class="btn alt" data-page="exit">Sair do jogo</button></nav></section>
+<section data-screen="setup" hidden><h1>Preparar partida</h1>
+<div class="rsel"><span>Dificuldade</span><div class="row" id="diffs"></div></div><p class="diffd" id="diffD"></p>
+<div class="rsel"><span>Capítulo</span><div class="row" id="rooms"></div></div>
+<p>Você começa com uma espada de viagem.</p>
+<div class="lobby" id="lobby"></div><p class="padinfo" id="padinfo"></p>
+<div class="row"><button class="btn alt" data-page="home">Voltar</button><button class="btn" id="play">Começar a jornada</button></div></section>
+<section data-screen="controls" hidden><h1>Controles</h1><div class="ctrl">
+      <span><b>Controle:</b></span><span><kbd>Analógico esq.</kbd>andar</span><span><kbd>Analógico dir.</kbd>mirar e atacar</span><span><kbd>RT</kbd>ataque</span>
+      <span><kbd>X</kbd><kbd>Y</kbd><kbd>B</kbd>poderes</span><span><kbd>A</kbd>esquiva</span><span><kbd>LT</kbd>ou <kbd>LB</kbd>escudo</span><span><kbd>Start</kbd>pausa</span>
+    </div>
+    <div class="ctrl" style="margin-top:0">
+      <span><b>Jogador 1 no teclado:</b></span><span><kbd>W A S D</kbd>andar</span><span><kbd>Mouse</kbd>mirar</span><span><kbd>Clique</kbd>ataque</span>
+      <span><kbd>Q</kbd><kbd>E</kbd><kbd>R</kbd>poderes</span><span><kbd>Espaço</kbd>esquiva</span><span><kbd>Botão direito</kbd>ou <kbd>Shift</kbd>escudo</span><span><kbd>Esc</kbd>pausa</span>
+    </div>
+    <div class="ctrl" style="margin-top:0">
+      <span><b>Jogador 2 no mesmo teclado:</b></span><span><kbd>Setas</kbd>andar (mira automática)</span><span><kbd>.</kbd>ataque</span>
+      <span><kbd>K</kbd><kbd>L</kbd><kbd>Ç</kbd>poderes</span><span><kbd>,</kbd>esquiva</span><span><kbd>;</kbd>escudo</span>
+    </div>
+    <p class="tip">A roda do mouse ajusta o zoom. Use Tab para abrir a ficha do herói.</p><button class="btn alt" data-page="home">Voltar</button></section>
+<section data-screen="exit" hidden><h1>Sair do jogo?</h1><p class="lead">Seu progresso de desbloqueios já está salvo neste navegador.</p><div class="row"><button class="btn alt" data-page="home">Voltar</button><button class="btn" id="exitGame">Sair</button></div></section>
+<section data-screen="closed" hidden><h1>Jogo encerrado</h1><p class="lead">Você pode fechar esta aba.</p><button class="btn alt" data-page="home">Voltar ao menu</button></section>
+</div></div>
+<div id="choice" class="scr hide"><div class="mbox"><h1 id="chT" style="font-size:clamp(32px,5vw,54px)">Recompensa</h1><p class="lead" id="chP"></p><div class="cgrid" id="chG"></div><p class="chint" id="chH"></p></div></div>
+<div id="dlg" class="hide"><div id="dlgBox"></div></div>
+<div id="shop" class="scr hide"><div class="mbox"><div class="shead" id="shopHead"></div><div class="sgrid" id="shopG"></div><p class="chint" style="margin-top:14px">Setas e Enter, clique ou controle (A compra, B sai). Itens de escolha valem para cada herói.</p></div></div>
+<div id="sanct" class="scr hide"><div class="mbox"><h1>Santuário</h1><p class="lead">Os Cristais de Alma ficam com vocês entre uma jornada e outra. Cada melhoria vale para todas as próximas partidas.</p><div id="sanctC"></div><div class="sgrid" id="sanctG"></div><p class="chint" id="sanctN" style="margin-top:14px"></p></div></div>
+<div id="pause" class="scr hide"><div class="mbox"><h1>Pausado</h1><p class="lead">Respire. A jornada espera.</p><div class="row"><button class="btn" id="resume">Continuar</button><button class="btn alt" id="quit">Sair para o menu</button></div></div></div>
+<div id="end" class="scr hide"><div class="mbox"><h1 id="endT">Vitória!</h1><p class="lead" id="endP"></p><div class="stats" id="endS"></div><div class="row"><button class="btn" id="again">Jogar de novo</button><button class="btn alt" id="tomenu">Trocar de herói</button></div></div></div>
+
+<script>setTimeout(()=>{if(!window.__ok){document.getElementById('load').textContent='Não foi possível carregar o motor 3D. Verifique a conexão e recarregue a página.'}},12000)</script>
+<script type="module"><!-- GAME_MODULE --></script>
+</body>
+</html>
